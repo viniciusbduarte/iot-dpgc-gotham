@@ -1,0 +1,65 @@
+title: Painel de Comando da Batcaverna
+views:
+  - title: Central DPGC
+    path: central-dpgc
+    icon: mdi:bat
+    cards:
+      - type: markdown
+        title: "🦇 Central de Comando de Gotham (DPGC)"
+        content: >-
+          {% if is_state('light.bat_sinal', 'on') %}
+          ### 🟡 STATUS: **BAT-SINAL ATIVO NOS CÉUS DE GOTHAM**
+          O refletor está ligado. O desligamento automático de segurança ocorrerá após **30 segundos**.
+          {% else %}
+          ### ⚫ STATUS: **BAT-SINAL EM STANDBY**
+          Aguardando acionamento físico pelo Comissário Gordon (Node A) ou comando remoto abaixo.
+          {% endif %}
+
+      - type: button
+        name: Acionar / Desligar Bat-Sinal
+        entity: light.bat_sinal
+        icon: mdi:bat
+        show_name: true
+        show_icon: true
+        show_state: true
+        state_color: true
+        icon_height: 88px
+        tap_action:
+          action: toggle
+
+      - type: entities
+        title: Saúde e Conectividade dos Nós ESP32
+        state_color: true
+        show_header_toggle: false
+        entities:
+          - entity: binary_sensor.node_a_bat_button
+            name: Node A — Bat-Button (ESP32)
+            secondary_info: last-changed
+          - entity: sensor.node_a_uptime
+            name: Node A — Tempo Ativo (Uptime)
+          - type: divider
+          - entity: binary_sensor.node_b_bat_sinal
+            name: Node B — Bat-Sinal (ESP32)
+            secondary_info: last-changed
+          - entity: sensor.node_b_uptime
+            name: Node B — Tempo Ativo (Uptime)
+
+      - type: history-graph
+        title: Histórico de Acionamentos e Conectividade (Últimas 24h)
+        hours_to_show: 24
+        refresh_interval: 10
+        entities:
+          - entity: light.bat_sinal
+            name: Bat-Sinal
+          - entity: binary_sensor.node_a_bat_button
+            name: Node A (Botão)
+          - entity: binary_sensor.node_b_bat_sinal
+            name: Node B (LED)
+
+      - type: logbook
+        title: Registro de Eventos Recentes (24h)
+        hours_to_show: 24
+        entities:
+          - light.bat_sinal
+          - binary_sensor.node_a_bat_button
+          - binary_sensor.node_b_bat_sinal

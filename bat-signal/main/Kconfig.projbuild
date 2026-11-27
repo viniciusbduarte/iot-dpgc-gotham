@@ -2,9 +2,9 @@ menu "Example Configuration"
 
     config BROKER_URL
         string "Broker URL"
-        default "mqtt://test.mosquitto.org"
+        default "mqtt://192.168.1.110:1883"
         help
-            URL of the broker to connect to
+            URL do broker MQTT Mosquitto rodando via Docker no notebook (ex: mqtt://192.168.1.110:1883).
 
     config BROKER_URL_FROM_STDIN
         bool

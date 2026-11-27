@@ -1,0 +1,82 @@
+# Central de Comando de Gotham (DPGC) — Home Assistant Core
+default_config:
+
+homeassistant:
+  name: Central de Comando de Gotham (DPGC)
+  time_zone: America/Sao_Paulo
+  unit_system: metric
+
+# Banco de dados nativo SQLite para histórico de acionamentos (24h+)
+recorder:
+  purge_keep_days: 7
+  commit_interval: 5
+
+# Automações versionadas em arquivo dedicado
+automation: !include automations.yaml
+
+# Dashboard tático da Batcaverna em modo YAML (mantendo o Overview padrão editável via UI)
+lovelace:
+  mode: storage
+  dashboards:
+    lovelace-batcaverna:
+      mode: yaml
+      title: Batcaverna
+      icon: mdi:bat
+      show_in_sidebar: true
+      filename: dashboards/batcaverna.yaml
+
+# Entidades MQTT integradas aos nós ESP32 (Node A: Bat-Button e Node B: Bat-Sinal)
+mqtt:
+  light:
+    - name: "Bat-Sinal"
+      unique_id: "gotham_dpgc_bat_sinal"
+      icon: "mdi:bat"
+      command_topic: "gotham/dpgc/vinicius/batsignal"
+      state_topic: "gotham/dpgc/vinicius/batsignal"
+      payload_on: "BAT_SIGNAL_ON"
+      payload_off: "BAT_SIGNAL_OFF"
+      qos: 1
+      retain: true
+      optimistic: false
+
+  binary_sensor:
+    - name: "Node A - Bat-Button"
+      unique_id: "gotham_dpgc_node_a_status"
+      state_topic: "gotham/dpgc/vinicius/bat_button/availability"
+      payload_on: "ONLINE"
+      payload_off: "OFFLINE"
+      device_class: connectivity
+      qos: 1
+
+    - name: "Node B - Bat-Sinal"
+      unique_id: "gotham_dpgc_node_b_status"
+      state_topic: "gotham/dpgc/vinicius/bat_signal/availability"
+      payload_on: "ONLINE"
+      payload_off: "OFFLINE"
+      device_class: connectivity
+      qos: 1
+
+  sensor:
+    - name: "Node A - Uptime"
+      unique_id: "gotham_dpgc_node_a_uptime"
+      state_topic: "gotham/dpgc/vinicius/bat_button/telemetry"
+      value_template: "{{ value_json.uptime_s }}"
+      unit_of_measurement: "s"
+      state_class: total_increasing
+      icon: "mdi:timer-outline"
+      availability_topic: "gotham/dpgc/vinicius/bat_button/availability"
+      payload_available: "ONLINE"
+      payload_not_available: "OFFLINE"
+      qos: 1
+
+    - name: "Node B - Uptime"
+      unique_id: "gotham_dpgc_node_b_uptime"
+      state_topic: "gotham/dpgc/vinicius/bat_signal/telemetry"
+      value_template: "{{ value_json.uptime_s }}"
+      unit_of_measurement: "s"
+      state_class: total_increasing
+      icon: "mdi:timer-outline"
+      availability_topic: "gotham/dpgc/vinicius/bat_signal/availability"
+      payload_available: "ONLINE"
+      payload_not_available: "OFFLINE"
+      qos: 1

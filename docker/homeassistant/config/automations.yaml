@@ -1,0 +1,85 @@
+# Automações da Central de Comando de Gotham (DPGC)
+
+- id: gotham_auto_off_bat_sinal
+  alias: "Segurança: Desligar Bat-Sinal após 30 segundos"
+  description: >-
+    Automação 1 (Segurança / Economia): Desliga automaticamente o refletor do Bat-Sinal
+    caso permaneça ligado por 30 segundos contínuos, evitando superaquecimento.
+  triggers:
+    - trigger: state
+      entity_id: light.bat_sinal
+      to: "on"
+      for:
+        hours: 0
+        minutes: 0
+        seconds: 30
+  conditions: []
+  actions:
+    - action: light.turn_off
+      target:
+        entity_id: light.bat_sinal
+    - action: persistent_notification.create
+      data:
+        title: "⏱️ Bat-Sinal Desligado Automaticamente"
+        message: >-
+          O Bat-Sinal permaneceu ativo por 30 segundos e foi desligado automaticamente
+          às {{ now().strftime('%H:%M:%S') }} para proteção contra superaquecimento do refletor.
+        notification_id: gotham_bat_sinal_auto_off
+  mode: single
+
+- id: gotham_alerta_acionamento_fisico
+  alias: "Alerta Crítico: Bat-Sinal acionado pelo Comissário Gordon"
+  description: >-
+    Automação 2A (Alerta Crítico): Gera notificação persistente sempre que o Bat-Sinal
+    é ligado pelo botão físico do Node A (Comissário Gordon).
+  triggers:
+    - trigger: mqtt
+      topic: "gotham/dpgc/vinicius/bat_button/event"
+      payload: "BAT_SIGNAL_ON"
+  conditions: []
+  actions:
+    - action: persistent_notification.create
+      data:
+        title: "🚨 ALERTA CRÍTICO DPGC — Bat-Sinal Acionado!"
+        message: >-
+          O Comissário Gordon acionou fisicamente o botão de emergência (Node A)
+          às {{ now().strftime('%H:%M:%S') }}. O Cavaleiro das Trevas foi convocado!
+        notification_id: gotham_alerta_acionamento_fisico
+    # Opcional: descomente e ajuste o serviço do celular caso utilize o Home Assistant Companion App
+    # - action: notify.mobile_app_seu_celular
+    #   data:
+    #     title: "🚨 ALERTA DPGC: Bat-Sinal Ativado!"
+    #     message: "Acionamento físico registrado no Node A às {{ now().strftime('%H:%M:%S') }}."
+  mode: single
+
+- id: gotham_alerta_no_offline
+  alias: "Alerta Crítico: Nó ESP32 Offline (LWT)"
+  description: >-
+    Automação 2B (Alerta Crítico): Gera notificação persistente se o Node A (Bat-Button)
+    ou o Node B (Bat-Sinal) perder conectividade com o broker MQTT.
+  triggers:
+    - trigger: state
+      entity_id:
+        - binary_sensor.node_a_bat_button
+        - binary_sensor.node_b_bat_sinal
+      to: "off"
+      for:
+        hours: 0
+        minutes: 0
+        seconds: 2
+  conditions: []
+  actions:
+    - action: persistent_notification.create
+      data:
+        title: "⚠️ FALHA DE CONECTIVIDADE — Central de Gotham"
+        message: >-
+          O dispositivo **{{ trigger.to_state.name }}** ficou **OFFLINE**
+          às {{ now().strftime('%H:%M:%S') }}. Verifique alimentação e conexão Wi-Fi na bancada.
+        notification_id: "gotham_offline_{{ trigger.entity_id }}"
+    # Opcional: notificação mobile via Companion App
+    # - action: notify.mobile_app_seu_celular
+    #   data:
+    #     title: "⚠️ Nó Offline em Gotham"
+    #     message: "{{ trigger.to_state.name }} ficou OFFLINE às {{ now().strftime('%H:%M:%S') }}."
+  mode: parallel
+  max: 4

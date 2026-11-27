@@ -25,3 +25,18 @@ venv/
 *.map
 *.log
 .DS_Store
+
+# Runtime e credenciais do Home Assistant e Mosquitto (Docker)
+docker/homeassistant/config/.storage/
+docker/homeassistant/config/.cloud/
+docker/homeassistant/config/.HA_VERSION
+docker/homeassistant/config/deps/
+docker/homeassistant/config/tts/
+docker/homeassistant/config/backups/
+docker/homeassistant/config/home-assistant.log*
+docker/homeassistant/config/home-assistant_v2.db*
+docker/homeassistant/config/secrets.yaml
+docker/mosquitto/data/*
+!docker/mosquitto/data/.gitkeep
+docker/mosquitto/log/*
+!docker/mosquitto/log/.gitkeep

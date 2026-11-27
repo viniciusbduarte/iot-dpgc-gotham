@@ -1,8 +1,8 @@
-# Central de Inteligência de Gotham (DPGC)
+# Central de Comando de Gotham no Home Assistant (DPGC)
 
-Sistema IoT completo que integra nós de borda (**ESP32**), um gateway local (**Raspberry Pi** com **Mosquitto** e **InfluxDB**) e a nuvem (**Adafruit IO** via MQTT sobre TLS) para acionamento, monitoramento e comando reverso do Bat-Sinal.
+Sistema IoT completo que integra nós embarcados (**ESP32-S3** em C com ESP-IDF), mensageria **MQTT** (**Eclipse Mosquitto**) e a plataforma profissional de automação **Home Assistant Core** executada em contêineres **Docker** no computador do grupo, oferecendo controle bidirecional do Bat-Sinal, persistência de estado (`retain`), monitoramento de saúde em tempo real (**LWT** + **Heartbeat**), histórico de 24 horas (SQLite nativo), dashboard tático Lovelace e regras automáticas de segurança e alerta crítico.
 
-> **Segurança:** Credenciais de Wi-Fi, senhas e a chave `AIO_KEY` **não** estão armazenadas neste repositório. No gateway, as variáveis sensíveis devem ser configuradas em um arquivo `.env` local (veja [`gateway/.env.example`](gateway/.env.example)) com permissão restrita (`chmod 600 .env`).
+> **Histórico de Branches:** A versão anterior do Projeto 3 (com Raspberry Pi, `gateway/`, InfluxDB e Adafruit IO) foi preservada integralmente na branch [`projeto-3-gateway`](../../tree/projeto-3-gateway). Esta branch `main` representa a evolução para o Projeto Final com **Docker + Home Assistant**.
 
 ---
 
@@ -11,12 +11,12 @@ Sistema IoT completo que integra nós de borda (**ESP32**), um gateway local (**
 1. [Visão Geral e Arquitetura](#1-visão-geral-e-arquitetura)
 2. [Estrutura do Repositório](#2-estrutura-do-repositório)
 3. [Componentes e Responsabilidades](#3-componentes-e-responsabilidades)
-4. [Tópicos MQTT e Payloads](#4-tópicos-mqtt-e-payloads)
-5. [Fluxos de Dados](#5-fluxos-de-dados)
-6. [Banco de Dados (InfluxDB)](#6-banco-de-dados-influxdb)
-7. [Como Configurar e Executar](#7-como-configurar-e-executar)
-8. [Operação e Comandos Úteis](#8-operação-e-comandos-úteis)
-9. [Pontos de Atenção](#9-pontos-de-atenção)
+4. [Árvore de Tópicos MQTT e Payloads](#4-árvore-de-tópicos-mqtt-e-payloads)
+5. [Dashboard Tático e Automações](#5-dashboard-tático-e-automações)
+6. [Como Configurar e Executar](#6-como-configurar-e-executar)
+7. [Testes e Simulação via Docker](#7-testes-e-simulação-via-docker)
+8. [Entregáveis e Documentação](#8-entregáveis-e-documentação)
+9. [Pontos de Atenção e Segurança](#9-pontos-de-atenção-e-segurança)
 
 ---
 
@@ -24,29 +24,24 @@ Sistema IoT completo que integra nós de borda (**ESP32**), um gateway local (**
 
 ```mermaid
 flowchart LR
-    subgraph Edge["Bancada (ESP32)"]
-        A["Node A: bat-button<br/>botão GPIO 4"]
-        B["Node B: bat-signal<br/>LED GPIO 2"]
+    subgraph Edge["Camada de Borda (ESP32-S3 na Rede Wi-Fi da Bancada)"]
+        A["Node A: bat-button<br/>Botão GPIO 4 + Debounce 250 ms<br/>LWT + Heartbeat 30 s"]
+        B["Node B: bat-signal<br/>LED GPIO 2<br/>LWT + Heartbeat 30 s"]
     end
 
-    subgraph RPI["Raspberry Pi (Gateway)"]
-        M["Mosquitto :1883"]
-        G["gotham_gateway.py<br/>(systemd)"]
-        DB[("InfluxDB<br/>gotham_dpgc")]
+    subgraph Host["Notebook do Grupo (Docker Compose — Rede gotham-net)"]
+        M["Eclipse Mosquitto :1883<br/>Persistence ON + Retain + LWT"]
+        HA["Home Assistant Core :8123<br/>MQTT + SQLite (Recorder)<br/>Dashboard Batcaverna + Automações"]
     end
 
-    subgraph Cloud["Adafruit IO"]
-        F["Feed <user>/feeds/batsignal"]
-        D["Dashboard: Gauge, Toggle, Line Chart 24h"]
-    end
+    U["Operador / Comissário<br/>Navegador ou Companion App"]
 
-    A -- "PUB BAT_SIGNAL_ON/OFF (QoS1, retain=1)" --> M
+    A -- "PUB batsignal (retain=1)<br/>PUB bat_button/event (retain=0)<br/>PUB bat_button/availability (LWT)" --> M
+    M -- "SUB batsignal (sincronia)" --> A
     M -- "SUB batsignal" --> B
-    M -- "SUB" --> A
-    M <--> G
-    G -- "grava eventos e status" --> DB
-    G <== "MQTT TLS<br/>valores 1/0" ==> F
-    F <--> D
+    B -- "PUB bat_signal/availability (LWT)<br/>PUB bat_signal/telemetry" --> M
+    M <--> HA
+    HA <--> U
 ```
 
 ---
@@ -55,22 +50,33 @@ flowchart LR
 
 ```text
 iot-dpgc-gotham/
-├── bat-button/                  # Firmware ESP-IDF do Node A (Botão / Publicador MQTT)
-│   ├── main/
-│   │   ├── app_main.c
-│   │   ├── mqtt_publisher.c
-│   │   └── mqtt_publisher.h
-│   └── CMakeLists.txt
-├── bat-signal/                  # Firmware ESP-IDF do Node B (Bat-Sinal LED / Assinante MQTT)
-│   ├── main/
-│   │   ├── app_main.c
-│   │   ├── mqtt_subscriber.c
-│   │   └── mqtt_subscriber.h
-│   └── CMakeLists.txt
-├── gateway/                     # Ponte IoT executada no Raspberry Pi
-│   ├── gotham_gateway.py        # Script principal (Mosquitto <-> InfluxDB <-> Adafruit IO)
-│   ├── gotham-gateway.service   # Unidade systemd para execução contínua
-│   └── .env.example             # Exemplo de variáveis de ambiente
+├── docker/                                   # Infraestrutura em contêineres (Notebook)
+│   ├── docker-compose.yml                    # Orquestração Mosquitto + Home Assistant Core
+│   ├── mosquitto/
+│   │   ├── config/mosquitto.conf             # Configuração do broker (porta 1883, retain/persistence)
+│   │   ├── data/                             # Persistência local de mensagens retidas
+│   │   └── log/                              # Logs locais do broker
+│   └── homeassistant/
+│       └── config/
+│           ├── configuration.yaml            # Entidades MQTT (light, binary_sensor, sensor), recorder e lovelace
+│           ├── automations.yaml              # Automações: Auto-Off (30 s), Acionamento Físico e Nó Offline
+│           └── dashboards/
+│               └── batcaverna.yaml           # Dashboard tático Lovelace da Batcaverna
+├── bat-button/                               # Firmware ESP-IDF do Node A (Botão / Publicador MQTT)
+│   └── main/
+│       ├── app_main.c
+│       ├── mqtt_publisher.c                  # Controle bidirecional, debounce, evento físico, LWT e heartbeat
+│       ├── mqtt_publisher.h
+│       └── Kconfig.projbuild                 # Configuração do IP do broker via menuconfig
+├── bat-signal/                               # Firmware ESP-IDF do Node B (LED / Assinante MQTT)
+│   └── main/
+│       ├── app_main.c
+│       ├── mqtt_subscriber.c                 # Acionamento GPIO 2, LWT e heartbeat
+│       ├── mqtt_subscriber.h
+│       └── Kconfig.projbuild                 # Configuração do IP do broker via menuconfig
+├── docs/
+│   ├── relatorio-tecnico.md                  # Relatório técnico completo do Projeto Final
+│   └── roteiro-video-backup.md               # Roteiro de gravação do vídeo backup
 ├── .gitignore
 └── README.md
 ```
@@ -81,153 +87,117 @@ iot-dpgc-gotham/
 
 | Componente | Onde roda | Função |
 |---|---|---|
-| **Node A (`bat-button`)** | ESP32 | Lê o botão (`GPIO 4`, interrupção na borda de descida) e alterna o estado. Publica o estado em `gotham/dpgc/vinicius/batsignal` com `retain=1`. Envia keep-alive de status a cada 30 s. |
-| **Node B (`bat-signal`)** | ESP32 | Assina `gotham/dpgc/vinicius/batsignal` e liga/desliga o LED (`GPIO 2`). Aceita `BAT_SIGNAL_ON/OFF` e `1/0`. Envia keep-alive de status a cada 30 s. |
-| **Mosquitto** | Raspberry Pi, porta `1883` | Broker MQTT local. Recebe e distribui as mensagens entre os ESPs e o gateway. |
-| **`gotham_gateway.py`** | Raspberry Pi (`gotham-gateway.service`) | Ponte entre o Mosquitto local, o InfluxDB e o Adafruit IO. |
-| **InfluxDB 1.x** | Raspberry Pi, porta `8086` | Armazena o histórico de eventos e telemetria com timestamp UTC no banco `gotham_dpgc`. |
-| **Adafruit IO** | Nuvem | Feed `batsignal` e dashboard **"Central de Inteligencia DPGC"** (Gauge, Toggle e Line Chart 24h). |
+| **Node A (`bat-button`)** | ESP32-S3 | Lê o botão físico (`GPIO 4`, pull-up, borda de descida com debounce de `250 ms`), alterna o estado do Bat-Sinal com `retain=1`, publica evento físico dedicado (`bat_button/event`), mantém sincronia com comandos remotos do HA, publica LWT (`OFFLINE`) / `ONLINE` e envia telemetria de uptime a cada 30 s. |
+| **Node B (`bat-signal`)** | ESP32-S3 | Assina `gotham/dpgc/vinicius/batsignal` e aciona o LED (`GPIO 2`). Publica LWT (`OFFLINE`) / `ONLINE` e telemetria de uptime a cada 30 s. |
+| **Eclipse Mosquitto** | Docker (`:1883`) | Broker MQTT central rodando no notebook com `persistence true` para preservar mensagens `retain=true` mesmo após reinícios. |
+| **Home Assistant Core** | Docker (`:8123`) | Plataforma central: gerencia a entidade `light.bat_sinal`, sensores de conectividade/uptime, histórico de 24h em SQLite (`recorder`), Dashboard Lovelace e automações YAML. |
 
 ---
 
-## 4. Tópicos MQTT e Payloads
+## 4. Árvore de Tópicos MQTT e Payloads
 
-| Onde | Tópico / Feed | Quem publica | Quem consome | Payload |
-|---|---|---|---|---|
-| Mosquitto local | `gotham/dpgc/vinicius/batsignal` | Node A e o gateway (comando reverso) | Node B, Node A (sincroniza estado) e gateway | `BAT_SIGNAL_ON` / `BAT_SIGNAL_OFF` |
-| Mosquitto local | `gotham/dpgc/vinicius/status` | Node A e Node B | gateway (grava no InfluxDB) | JSON `{"device":"bat_button","status":"ONLINE","uptime_s":120}` |
-| Adafruit IO | `<AIO_USERNAME>/feeds/batsignal` | gateway e o botão Toggle do dashboard | dashboard e gateway | `1` / `0` |
-
-Os ESPs utilizam texto (`BAT_SIGNAL_ON` / `BAT_SIGNAL_OFF`) e a nuvem utiliza números (`1` / `0`), pois os blocos Gauge e Line Chart do Adafruit IO exigem valores numéricos. O gateway realiza essa tradução nos dois sentidos.
-
----
-
-## 5. Fluxos de Dados
-
-### 5.1 Acionamento local (botão físico → nuvem)
-
-1. O botão do Node A é pressionado e o ESP alterna `signal_on`.
-2. O Node A publica `BAT_SIGNAL_ON` ou `BAT_SIGNAL_OFF` no Mosquitto com `retain=1`.
-3. O Mosquitto entrega a mensagem ao Node B, que acende ou apaga o LED.
-4. O gateway também recebe a mensagem e realiza duas ações:
-   - grava em `batsignal_events` no InfluxDB (`source=local`, `state_str`, `state_num`, timestamp UTC);
-   - publica `1` ou `0` no feed do Adafruit IO via conexão segura TLS.
-5. O dashboard na nuvem atualiza o Gauge e o gráfico de 24 h.
-
-### 5.2 Comando reverso (dashboard → LED)
-
-1. No dashboard do Adafruit IO, o botão Toggle é acionado, publicando `1` ou `0` no feed.
-2. O gateway, inscrito no feed, recebe o valor pela conexão TLS.
-3. O gateway converte para `BAT_SIGNAL_ON` ou `BAT_SIGNAL_OFF` e publica no Mosquitto local com `retain=True`.
-4. O Node B recebe a mensagem e aciona o LED. O Node A também recebe a mensagem e sincroniza seu estado interno para que o próximo clique físico não fique invertido.
-5. O gateway grava o evento no InfluxDB com `source=cloud`.
-
-### 5.3 Proteção anti-eco
-
-Sem proteção, o gateway reenviaria para a nuvem o que acabou de receber dela (e vice-versa). Para evitar loops infinitos, o script mantém dois contadores (`pending_aio_echoes` e `pending_local_echoes`) que descartam os ecos das mensagens geradas pelo próprio gateway.
-
-### 5.4 Estado retido (`retain`)
-
-- O Node A e o comando reverso do gateway publicam com `retain=1`. Qualquer nó que se conecte posteriormente recebe imediatamente o último estado válido do Bat-Sinal.
-- Ao reiniciar, o gateway carrega o estado retido inicial, mas **não** o regrava no InfluxDB, evitando registros duplicados no histórico.
-
-### 5.5 Telemetria (keep-alive)
-
-A cada 30 s, cada ESP32 publica seu estado e tempo de atividade em `gotham/dpgc/vinicius/status`. O gateway grava essas leituras na measurement `device_status` (campos `status` e `uptime_s`, tag `device`).
+| Tópico | Publicador | Assinante(s) | Payload | QoS | Retain | Finalidade |
+|---|---|---|---|---|---|---|
+| `gotham/dpgc/vinicius/batsignal` | Node A e Home Assistant | Node B, Node A e Home Assistant | `BAT_SIGNAL_ON` / `BAT_SIGNAL_OFF` | 1 | `true` | Controle bidirecional e persistência do estado real do Bat-Sinal |
+| `gotham/dpgc/vinicius/bat_button/event` | Node A (somente clique físico) | Home Assistant (Automação 2A) | `BAT_SIGNAL_ON` / `BAT_SIGNAL_OFF` | 1 | `false` | Diferenciar acionamento físico pelo Comissário Gordon de comando virtual no dashboard |
+| `gotham/dpgc/vinicius/bat_button/availability` | Node A / Broker (LWT) | Home Assistant (`binary_sensor.node_a_bat_button`) | `ONLINE` / `OFFLINE` | 1 | `true` | Status de conectividade em tempo real do Node A (`keepalive=15s`) |
+| `gotham/dpgc/vinicius/bat_signal/availability` | Node B / Broker (LWT) | Home Assistant (`binary_sensor.node_b_bat_sinal`) | `ONLINE` / `OFFLINE` | 1 | `true` | Status de conectividade em tempo real do Node B (`keepalive=15s`) |
+| `gotham/dpgc/vinicius/bat_button/telemetry` | Node A (a cada 30 s) | Home Assistant (`sensor.node_a_uptime`) | `{"device":"bat_button","status":"ONLINE","uptime_s":120}` | 1 | `false` | Heartbeat periódico e tempo de atividade do Node A |
+| `gotham/dpgc/vinicius/bat_signal/telemetry` | Node B (a cada 30 s) | Home Assistant (`sensor.node_b_uptime`) | `{"device":"bat_signal","status":"ONLINE","uptime_s":120}` | 1 | `false` | Heartbeat periódico e tempo de atividade do Node B |
 
 ---
 
-## 6. Banco de Dados (InfluxDB)
+## 5. Dashboard Tático e Automações
 
-Banco de dados: `gotham_dpgc`
+### Painel de Comando da Batcaverna (`dashboards/batcaverna.yaml`)
+Registrado automaticamente na barra lateral do Home Assistant sob o ícone **Batcaverna** (`mdi:bat`), contendo:
+- **Banner Dinâmico**: indica visualmente se o Bat-Sinal está ativo ou em standby.
+- **Botão Principal (`light.bat_sinal`)**: controle virtual com ícone `mdi:bat` e `state_color: true` (destaca em amarelo/dourado quando ativo).
+- **Saúde e Conectividade dos Nós ESP32**: cartões `ONLINE`/`OFFLINE` (LWT) + `uptime_s` de ambos os nós.
+- **Gráfico de Histórico (`history-graph`)**: exibe acionamentos e disponibilidade das últimas **24 horas** usando o SQLite nativo (`recorder`).
+- **Registro de Eventos (`logbook`)**: linha do tempo legível dos acionamentos e quedas de conexão.
 
-| Measurement | Tags | Fields |
-|---|---|---|
-| `batsignal_events` | `topic`, `source` (`local` ou `cloud`) | `state_str`, `state_num` (`1`/`0`) |
-| `device_status` | `topic`, `device` | `status`, `uptime_s` |
+### Regras de Automação (`automations.yaml`)
+1. **Automação 1 — Segurança / Economia (`gotham_auto_off_bat_sinal`)**: se `light.bat_sinal` permanecer ligado (`on`) por **30 segundos**, o Home Assistant desliga automaticamente o refletor (`light.turn_off`) e gera uma notificação persistente.
+2. **Automação 2A — Alerta Crítico de Acionamento Físico (`gotham_alerta_acionamento_fisico`)**: ao receber `BAT_SIGNAL_ON` no tópico `gotham/dpgc/vinicius/bat_button/event`, gera uma notificação persistente informando o acionamento físico pelo Comissário Gordon (com bloco pronto para integração ao Companion App).
+3. **Automação 2B — Alerta Crítico de Conectividade (`gotham_alerta_no_offline`)**: se `Node A` ou `Node B` mudar para `OFFLINE` (via LWT), gera uma notificação persistente identificando o nó afetado e o horário.
 
-Exemplo de consulta no terminal:
+---
+
+## 6. Como Configurar e Executar
+
+### 6.1 Subir a Infraestrutura Docker (Notebook)
+
+1. Descubra o endereço IPv4 do notebook na rede Wi-Fi da bancada:
+   ```powershell
+   ipconfig
+   ```
+2. (Windows) Libere a porta `1883/TCP` (Mosquitto) — e `8123/TCP`, se for usar o Companion App no celular — no Firewall do Windows (PowerShell como Administrador):
+   ```powershell
+   New-NetFirewallRule -DisplayName "Gotham MQTT Mosquitto 1883" -Direction Inbound -Protocol TCP -LocalPort 1883 -Action Allow
+   New-NetFirewallRule -DisplayName "Gotham Home Assistant 8123" -Direction Inbound -Protocol TCP -LocalPort 8123 -Action Allow
+   ```
+3. Suba os contêineres Docker:
+   ```powershell
+   cd docker
+   docker compose up -d
+   docker compose ps
+   ```
+4. Acesse o Home Assistant em `http://localhost:8123`, conclua o onboarding inicial e adicione a integração MQTT:
+   - **Configurações → Dispositivos e Serviços → Adicionar Integração → MQTT**
+   - **Broker**: `mosquitto`
+   - **Porta**: `1883`
+   - Deixe usuário e senha em branco (`allow_anonymous true`) e conclua.
+5. Reinicie o Home Assistant pela interface (**Ferramentas de Desenvolvedor → Verificar configuração → Reiniciar**) para carregar todas as entidades do [`configuration.yaml`](docker/homeassistant/config/configuration.yaml) e o dashboard **Batcaverna** na barra lateral.
+
+### 6.2 Configurar e Gravar os Nós ESP32 (`bat-button` e `bat-signal`)
+
+Em cada diretório (`bat-button/` e `bat-signal/`), configure o Wi-Fi da bancada e o IP do notebook via `idf.py menuconfig`:
+- **Example Connection Configuration** → `WiFi SSID` e `WiFi Password`
+- **Example Configuration** → `Broker URL` → `mqtt://<IP_DO_NOTEBOOK>:1883`
 
 ```bash
-influx -database "gotham_dpgc" -execute "SELECT * FROM batsignal_events ORDER BY time DESC LIMIT 10" -precision rfc3339
+idf.py set-target esp32s3
+idf.py menuconfig
+idf.py build flash monitor
 ```
 
 ---
 
-## 7. Como Configurar e Executar
+## 7. Testes e Simulação via Docker
 
-### 7.1 Gateway (Raspberry Pi)
+Mesmo antes de conectar os ESP32 físicos, você pode validar toda a stack usando `mosquitto_pub` e `mosquitto_sub` diretamente no contêiner do broker:
 
-1. **Instale as dependências no Raspberry Pi:**
-   ```bash
-   sudo apt update
-   sudo apt install -y mosquitto mosquitto-clients influxdb influxdb-client python3-influxdb python3-paho-mqtt
-   ```
+```powershell
+# 1. Monitorar todos os tópicos de Gotham em tempo real
+docker exec -it gotham-mosquitto mosquitto_sub -h localhost -t "gotham/dpgc/vinicius/#" -v
 
-2. **Configure o Mosquitto** (`/etc/mosquitto/conf.d/local.conf`):
-   ```conf
-   listener 1883 0.0.0.0
-   allow_anonymous true
-   ```
-   Reinicie e habilite o broker:
-   ```bash
-   sudo systemctl enable --now mosquitto influxdb
-   ```
+# 2. Simular Node A e Node B conectando (ONLINE com retain)
+docker exec gotham-mosquitto mosquitto_pub -h localhost -t "gotham/dpgc/vinicius/bat_button/availability" -m "ONLINE" -q 1 -r
+docker exec gotham-mosquitto mosquitto_pub -h localhost -t "gotham/dpgc/vinicius/bat_signal/availability" -m "ONLINE" -q 1 -r
 
-3. **Configure o Gateway e as variáveis de ambiente:**
-   Copie os arquivos da pasta `gateway/` para `~/gotham-gateway/` no Raspberry Pi e crie o arquivo `.env` a partir do exemplo:
-   ```bash
-   mkdir -p ~/gotham-gateway
-   cp gateway/gotham_gateway.py gateway/.env.example ~/gotham-gateway/
-   cp ~/gotham-gateway/.env.example ~/gotham-gateway/.env
-   chmod 600 ~/gotham-gateway/.env
-   ```
-   Edite `~/gotham-gateway/.env` preenchendo seu `AIO_USERNAME` e sua `AIO_KEY` do Adafruit IO.
+# 3. Simular acionamento físico do Comissário Gordon (dispara Automação 2A e, após 30s, Automação 1)
+docker exec gotham-mosquitto mosquitto_pub -h localhost -t "gotham/dpgc/vinicius/batsignal" -m "BAT_SIGNAL_ON" -q 1 -r
+docker exec gotham-mosquitto mosquitto_pub -h localhost -t "gotham/dpgc/vinicius/bat_button/event" -m "BAT_SIGNAL_ON" -q 1
 
-4. **Ative o serviço no systemd:**
-   ```bash
-   sudo cp gateway/gotham-gateway.service /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now gotham-gateway.service
-   ```
+# 4. Simular queda de energia no Node B (dispara Automação 2B)
+docker exec gotham-mosquitto mosquitto_pub -h localhost -t "gotham/dpgc/vinicius/bat_signal/availability" -m "OFFLINE" -q 1 -r
 
-### 7.2 Nós ESP32 (`bat-button` e `bat-signal`)
-
-1. Verifique e ajuste o IP do broker MQTT em:
-   - [`bat-button/main/mqtt_publisher.c`](bat-button/main/mqtt_publisher.c) (`BROKER_URI`)
-   - [`bat-signal/main/mqtt_subscriber.c`](bat-signal/main/mqtt_subscriber.c) (`BROKER_URI`)
-
-2. Em cada diretório (`bat-button/` e `bat-signal/`), configure as credenciais da sua rede Wi-Fi via `menuconfig` (`Example Connection Configuration` → `WiFi SSID` e `WiFi Password`):
-   ```bash
-   idf.py set-target esp32s3
-   idf.py menuconfig
-   idf.py build flash monitor
-   ```
-
----
-
-## 8. Operação e Comandos Úteis
-
-No Raspberry Pi:
-
-```bash
-# Simular acionamento local via terminal
-mosquitto_pub -h 127.0.0.1 -t "gotham/dpgc/vinicius/batsignal" -m "BAT_SIGNAL_ON" -r
-mosquitto_pub -h 127.0.0.1 -t "gotham/dpgc/vinicius/batsignal" -m "BAT_SIGNAL_OFF" -r
-
-# Acompanhar todas as mensagens MQTT em tempo real
-mosquitto_sub -h 127.0.0.1 -t "gotham/dpgc/vinicius/#" -v
-
-# Verificar logs e status dos serviços
-sudo journalctl -u gotham-gateway.service -f
-sudo systemctl status gotham-gateway mosquitto influxdb
+# 5. Validar configuração YAML do Home Assistant
+docker exec gotham-homeassistant python -m homeassistant --script check_config -c /config
 ```
 
 ---
 
-## 9. Pontos de Atenção
+## 8. Entregáveis e Documentação
 
-- **IP do Broker nos ESPs:** Certifique-se de que a constante `BROKER_URI` nos firmwares aponta para o IP atual do Raspberry Pi na mesma rede local (recomenda-se reservar IP fixo via DHCP no roteador).
-- **Rede Wi-Fi:** Tanto os ESP32 quanto o Raspberry Pi devem estar conectados à mesma rede Wi-Fi configurada no `idf.py menuconfig`.
-- **Pino do LED no ESP32:** O firmware do `bat-signal` controla o `GPIO 2` como saída digital comum. Caso utilize o LED RGB endereçável onboard de algumas versões do ESP32-S3 DevKit (ex.: `GPIO 48` WS2812), conecte um LED externo ao `GPIO 2` ou adapte o driver para fita/LED endereçável.
-- **Segurança em Produção:** O Mosquitto local está configurado com `allow_anonymous true` para uso em bancada de laboratório. Em ambientes de produção, habilite autenticação por usuário/senha no broker local. A comunicação entre o gateway e a nuvem Adafruit IO já opera criptografada sobre TLS/SSL.
+- **Relatório Técnico**: [`docs/relatorio-tecnico.md`](docs/relatorio-tecnico.md)
+- **Roteiro do Vídeo Backup**: [`docs/roteiro-video-backup.md`](docs/roteiro-video-backup.md)
+
+---
+
+## 9. Pontos de Atenção e Segurança
+
+- **Rede local e IP dinâmico**: Todos os ESP32 e o notebook precisam estar na mesma sub-rede Wi-Fi. Se o roteador alterar o IPv4 do notebook, atualize `CONFIG_BROKER_URL` nos dois ESP32 (ou configure reserva de IP via DHCP no roteador).
+- **Segurança em bancada vs. produção**: O broker Mosquitto utiliza `allow_anonymous true` sem TLS para agilidade em laboratório. Em ambiente de produção, recomenda-se autenticação via `mosquitto_passwd`, ACL por tópico, TLS na porta `8883` e acesso remoto ao Home Assistant atrás de proxy reverso HTTPS.
+- **Privacidade no Git**: O arquivo `.gitignore` bloqueia automaticamente `.storage/`, bancos SQLite (`*.db*`), logs e dados de runtime do Mosquitto para evitar vazamento de tokens e arquivos binários no repositório.

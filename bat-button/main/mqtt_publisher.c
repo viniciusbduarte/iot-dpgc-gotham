@@ -8,6 +8,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "mqtt_client.h"
+#include "sdkconfig.h"
 
 #include "mqtt_publisher.h"
 
@@ -17,19 +18,30 @@ static esp_mqtt_client_handle_t client;
 static QueueHandle_t button_queue;
 
 #define BUTTON_GPIO GPIO_NUM_4
+
+#ifdef CONFIG_BROKER_URL
+#define BROKER_URI CONFIG_BROKER_URL
+#else
 #define BROKER_URI "mqtt://192.168.1.110:1883"
+#endif
+
 #define MQTT_TOPIC "gotham/dpgc/vinicius/batsignal"
-#define STATUS_TOPIC "gotham/dpgc/vinicius/status"
+#define EVENT_TOPIC "gotham/dpgc/vinicius/bat_button/event"
+#define AVAILABILITY_TOPIC "gotham/dpgc/vinicius/bat_button/availability"
+#define TELEMETRY_TOPIC "gotham/dpgc/vinicius/bat_button/telemetry"
+
 #define KEEP_ALIVE_INTERVAL_MS 30000
+#define MQTT_KEEPALIVE_S 15
+#define BUTTON_DEBOUNCE_US 250000
 
 static bool mqtt_connected;
 static volatile bool signal_on = false;
 
 /**
- * @brief Publica periodicamente o estado operacional do Node A.
+ * @brief Publica periodicamente a telemetria (heartbeat) do Node A.
  *
- * A tarefa aguarda 30 segundos entre as publicações e só envia o payload
- * quando o cliente MQTT está conectado.
+ * A tarefa aguarda 30 segundos entre as publicações e envia o tempo ativo
+ * (uptime) em JSON enquanto o cliente MQTT estiver conectado.
  *
  * @param pvParameters Parâmetros da tarefa, não utilizados.
  */
@@ -48,17 +60,18 @@ static void keep_alive_task(void *pvParameters)
         int payload_len = snprintf(payload, sizeof(payload),
                                    "{\"device\":\"bat_button\",\"status\":\"ONLINE\",\"uptime_s\":%d}",
                                    uptime_s);
-        /* Publica o keep-alive no tópico de status, com QoS 1 e sem retenção. */
-        esp_mqtt_client_publish(client, STATUS_TOPIC, payload, payload_len, 1, 0);
-        ESP_LOGI(TAG, "Keep alive publicado: %s", payload);
+        /* Publica telemetria periódica no tópico dedicado do Node A (QoS 1, sem retenção). */
+        esp_mqtt_client_publish(client, TELEMETRY_TOPIC, payload, payload_len, 1, 0);
+        ESP_LOGI(TAG, "Telemetria publicada: %s", payload);
     }
 }
 
 /**
- * @brief Atualiza o estado da conexão MQTT.
+ * @brief Trata eventos de conexão, desconexão e sincronização de estado MQTT.
  *
- * Esse callback marca o cliente como conectado ou desconectado para que as
- * tarefas de publicação não tentem enviar mensagens fora da sessão MQTT.
+ * Ao conectar, anuncia disponibilidade "ONLINE" com retain=1 (complementando o
+ * Last Will "OFFLINE") e assina o tópico do Bat-Sinal para sincronizar o estado
+ * local com comandos enviados remotamente pelo Home Assistant (incluindo Auto-Off).
  *
  * @param handler_args Argumento definido no registro do callback.
  * @param base Base do evento recebido.
@@ -73,21 +86,27 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
     switch ((esp_mqtt_event_id_t)event_id) {
     case MQTT_EVENT_CONNECTED:
         mqtt_connected = true;
-        ESP_LOGI(TAG, "Conectado ao broker");
-        /* Assina o tópico para sincronizar o estado com o broker/nuvem (retain e comando reverso). */
+        ESP_LOGI(TAG, "Conectado ao broker: %s", BROKER_URI);
+        /* Anuncia disponibilidade ONLINE com retain=1 para o Home Assistant. */
+        esp_mqtt_client_publish(client, AVAILABILITY_TOPIC, "ONLINE", 0, 1, 1);
+        /* Assina o tópico principal para sincronizar o estado com comandos do Home Assistant. */
         esp_mqtt_client_subscribe(client, MQTT_TOPIC, 1);
         break;
     case MQTT_EVENT_DISCONNECTED:
         mqtt_connected = false;
-        ESP_LOGI(TAG, "Desconectado do broker");
+        ESP_LOGW(TAG, "Desconectado do broker");
         break;
     case MQTT_EVENT_DATA:
-        if ((event->data_len == strlen("BAT_SIGNAL_ON") &&
+        if (event->topic_len != (int)strlen(MQTT_TOPIC) ||
+            strncmp(event->topic, MQTT_TOPIC, event->topic_len) != 0) {
+            break;
+        }
+        if ((event->data_len == (int)strlen("BAT_SIGNAL_ON") &&
              strncmp(event->data, "BAT_SIGNAL_ON", event->data_len) == 0) ||
             (event->data_len == 1 && event->data[0] == '1')) {
             signal_on = true;
             ESP_LOGI(TAG, "Estado sincronizado: BAT_SIGNAL_ON");
-        } else if ((event->data_len == strlen("BAT_SIGNAL_OFF") &&
+        } else if ((event->data_len == (int)strlen("BAT_SIGNAL_OFF") &&
                     strncmp(event->data, "BAT_SIGNAL_OFF", event->data_len) == 0) ||
                    (event->data_len == 1 && event->data[0] == '0')) {
             signal_on = false;
@@ -103,7 +122,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
 }
 
 /**
- * @brief Coloca o nível do botão em uma fila a partir da interrupção GPIO.
+ * @brief Enfileira o acionamento do botão a partir da interrupção GPIO.
  *
  * @param arg Argumento associado ao handler da interrupção.
  */
@@ -118,15 +137,26 @@ static void IRAM_ATTR button_isr_handler(void *arg)
 }
 
 /**
- * @brief Publica no MQTT cada mudança de estado solicitada pelo botão.
+ * @brief Publica no MQTT cada mudança de estado solicitada pelo botão físico.
+ *
+ * Aplica debounce por software (250 ms) para evitar repiques mecânicos.
+ * Publica o novo estado com retain=1 no tópico principal e um evento não retido
+ * no tópico do botão físico para disparar a automação de alerta no Home Assistant.
  *
  * @param pvParameters Parâmetros da tarefa, não utilizados.
  */
 static void button_publish_task(void *pvParameters)
 {
     int button_event;
+    int64_t last_press_us = 0;
 
     while (xQueueReceive(button_queue, &button_event, portMAX_DELAY)) {
+        int64_t now_us = esp_timer_get_time();
+        if ((now_us - last_press_us) < BUTTON_DEBOUNCE_US) {
+            continue;
+        }
+        last_press_us = now_us;
+
         if (!mqtt_connected) {
             ESP_LOGW(TAG, "Mensagem descartada: cliente MQTT desconectado");
             continue;
@@ -135,32 +165,39 @@ static void button_publish_task(void *pvParameters)
         signal_on = !signal_on;
         const char *payload = signal_on ? "BAT_SIGNAL_ON" : "BAT_SIGNAL_OFF";
 
-        /* Publica o novo estado do botão com QoS 1 e retain = 1 (Parte C) para que o Node B e a Nuvem conheçam o último estado. */
+        /* Publica o novo estado do Bat-Sinal com QoS 1 e retain=1 para persistência. */
         int message_id = esp_mqtt_client_publish(client, MQTT_TOPIC, payload, 0, 1, 1);
         if (message_id < 0) {
-            ESP_LOGE(TAG, "Falha ao publicar: %s", payload);
+            ESP_LOGE(TAG, "Falha ao publicar estado: %s", payload);
             continue;
         }
-        ESP_LOGI(TAG, "Publicado (retain=1): %s", payload);
+
+        /* Publica evento dedicado de acionamento físico (retain=0) para o alerta do Home Assistant. */
+        esp_mqtt_client_publish(client, EVENT_TOPIC, payload, 0, 1, 0);
+        ESP_LOGI(TAG, "Acionamento físico publicado (retain=1): %s", payload);
     }
 }
 
 /**
- * @brief Inicializa o cliente MQTT, o keep-alive e o botão físico.
- *
- * O botão publica os eventos no tópico `gotham/dpgc/batsignal`.
+ * @brief Inicializa o cliente MQTT (com LWT), a telemetria e o botão físico.
  */
 void mqtt_publisher_start(void)
 {
     esp_mqtt_client_config_t mqtt_cfg = {
         .broker.address.uri = BROKER_URI,
+        .session.keepalive = MQTT_KEEPALIVE_S,
+        .session.last_will = {
+            .topic = AVAILABILITY_TOPIC,
+            .msg = "OFFLINE",
+            .msg_len = sizeof("OFFLINE") - 1,
+            .qos = 1,
+            .retain = 1,
+        },
     };
 
-    /* Cria o cliente MQTT usando o broker e as credenciais configuradas. */
+    /* Cria o cliente MQTT apontando para o broker Mosquitto em Docker com LWT configurado. */
     client = esp_mqtt_client_init(&mqtt_cfg);
-    /* Registra o callback que acompanha conexão e desconexão do broker. */
     esp_mqtt_client_register_event(client, ESP_EVENT_ANY_ID, mqtt_event_handler, NULL);
-    /* Inicia a conexão MQTT e permite o Pprocessamento dos eventos. */
     esp_mqtt_client_start(client);
     xTaskCreate(keep_alive_task, "keep_alive_task", 4096, NULL, 5, NULL);
 

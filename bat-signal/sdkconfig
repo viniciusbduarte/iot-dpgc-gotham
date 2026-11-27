@@ -988,7 +988,7 @@ CONFIG_PARTITION_TABLE_MD5=y
 # Example Configuration
 #
 # default:
-CONFIG_BROKER_URL="mqtt://test.mosquitto.org"
+CONFIG_BROKER_URL="mqtt://192.168.1.110:1883"
 # end of Example Configuration
 
 #
