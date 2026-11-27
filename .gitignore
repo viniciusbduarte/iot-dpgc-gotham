@@ -29,7 +29,10 @@ venv/
 # Runtime e credenciais do Home Assistant e Mosquitto (Docker)
 docker/homeassistant/config/.storage/
 docker/homeassistant/config/.cloud/
+docker/homeassistant/config/.cache/
 docker/homeassistant/config/.HA_VERSION
+docker/homeassistant/config/.ha_run.lock
+docker/homeassistant/config/blueprints/
 docker/homeassistant/config/deps/
 docker/homeassistant/config/tts/
 docker/homeassistant/config/backups/
