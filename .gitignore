@@ -43,3 +43,17 @@ docker/mosquitto/data/*
 !docker/mosquitto/data/.gitkeep
 docker/mosquitto/log/*
 !docker/mosquitto/log/.gitkeep
+
+# Clangd
+**/.clangd
+
+# Artefatos auxiliares de compilação LaTeX (mantém .tex e .pdf)
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc
+docs/*.lof
+docs/*.lot
+docs/*.fls
+docs/*.fdb_latexmk
+docs/*.synctex.gz
