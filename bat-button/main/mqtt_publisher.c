@@ -17,12 +17,12 @@ static const char *TAG = "PUBLISHER";
 static esp_mqtt_client_handle_t client;
 static QueueHandle_t button_queue;
 
-#define BUTTON_GPIO GPIO_NUM_4
+#define BUTTON_GPIO GPIO_NUM_32
 
 #ifdef CONFIG_BROKER_URL
 #define BROKER_URI CONFIG_BROKER_URL
 #else
-#define BROKER_URI "mqtt://192.168.1.110:1883"
+#define BROKER_URI "mqtt://10.210.205.110:1883"
 #endif
 
 #define MQTT_TOPIC "gotham/dpgc/vinicius/batsignal"
@@ -33,6 +33,8 @@ static QueueHandle_t button_queue;
 #define KEEP_ALIVE_INTERVAL_MS 30000
 #define MQTT_KEEPALIVE_S 15
 #define BUTTON_DEBOUNCE_US 250000
+#define BUTTON_SETTLE_MS 20
+#define BUTTON_RELEASE_DEBOUNCE_MS 30
 
 static bool mqtt_connected;
 static volatile bool signal_on = false;
@@ -151,30 +153,42 @@ static void button_publish_task(void *pvParameters)
     int64_t last_press_us = 0;
 
     while (xQueueReceive(button_queue, &button_event, portMAX_DELAY)) {
+        vTaskDelay(pdMS_TO_TICKS(BUTTON_SETTLE_MS));
+        if (gpio_get_level(BUTTON_GPIO) != 1) {
+            xQueueReset(button_queue);
+            continue;
+        }
+
         int64_t now_us = esp_timer_get_time();
         if ((now_us - last_press_us) < BUTTON_DEBOUNCE_US) {
+            xQueueReset(button_queue);
             continue;
         }
         last_press_us = now_us;
 
         if (!mqtt_connected) {
             ESP_LOGW(TAG, "Mensagem descartada: cliente MQTT desconectado");
-            continue;
+        } else {
+            signal_on = !signal_on;
+            const char *payload = signal_on ? "BAT_SIGNAL_ON" : "BAT_SIGNAL_OFF";
+
+            /* Publica o novo estado do Bat-Sinal com QoS 1 e retain=1 para persistência. */
+            int message_id = esp_mqtt_client_publish(client, MQTT_TOPIC, payload, 0, 1, 1);
+            if (message_id < 0) {
+                ESP_LOGE(TAG, "Falha ao publicar estado: %s", payload);
+            } else {
+                /* Publica evento dedicado de acionamento físico (retain=0) para o alerta do Home Assistant. */
+                esp_mqtt_client_publish(client, EVENT_TOPIC, payload, 0, 1, 0);
+                ESP_LOGI(TAG, "Acionamento físico publicado (retain=1): %s", payload);
+            }
         }
 
-        signal_on = !signal_on;
-        const char *payload = signal_on ? "BAT_SIGNAL_ON" : "BAT_SIGNAL_OFF";
-
-        /* Publica o novo estado do Bat-Sinal com QoS 1 e retain=1 para persistência. */
-        int message_id = esp_mqtt_client_publish(client, MQTT_TOPIC, payload, 0, 1, 1);
-        if (message_id < 0) {
-            ESP_LOGE(TAG, "Falha ao publicar estado: %s", payload);
-            continue;
+        /* Aguarda o botão ser solto para evitar múltiplos disparos no repique. */
+        while (gpio_get_level(BUTTON_GPIO) == 1) {
+            vTaskDelay(pdMS_TO_TICKS(20));
         }
-
-        /* Publica evento dedicado de acionamento físico (retain=0) para o alerta do Home Assistant. */
-        esp_mqtt_client_publish(client, EVENT_TOPIC, payload, 0, 1, 0);
-        ESP_LOGI(TAG, "Acionamento físico publicado (retain=1): %s", payload);
+        vTaskDelay(pdMS_TO_TICKS(BUTTON_RELEASE_DEBOUNCE_MS));
+        xQueueReset(button_queue);
     }
 }
 
@@ -204,9 +218,9 @@ void mqtt_publisher_start(void)
     gpio_config_t button_config = {
         .pin_bit_mask = 1ULL << BUTTON_GPIO,
         .mode = GPIO_MODE_INPUT,
-        .pull_up_en = GPIO_PULLUP_ENABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_NEGEDGE,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_ENABLE,
+        .intr_type = GPIO_INTR_POSEDGE,
     };
     ESP_ERROR_CHECK(gpio_config(&button_config));
     button_queue = xQueueCreate(10, sizeof(int));

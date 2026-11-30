@@ -16,7 +16,7 @@
 #ifdef CONFIG_BROKER_URL
 #define BROKER_URI CONFIG_BROKER_URL
 #else
-#define BROKER_URI "mqtt://192.168.1.110:1883"
+#define BROKER_URI "mqtt://10.210.205.110:1883"
 #endif
 
 #define MQTT_TOPIC "gotham/dpgc/vinicius/batsignal"
