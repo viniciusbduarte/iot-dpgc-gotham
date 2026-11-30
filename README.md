@@ -1,6 +1,8 @@
 # Central de Comando de Gotham no Home Assistant (DPGC)
 
-Sistema IoT completo que integra nós embarcados (**ESP32-S3** em C com ESP-IDF), mensageria **MQTT** (**Eclipse Mosquitto**) e a plataforma profissional de automação **Home Assistant Core** executada em contêineres **Docker** no computador do grupo, oferecendo controle bidirecional do Bat-Sinal, persistência de estado (`retain`), monitoramento de saúde em tempo real (**LWT** + **Heartbeat**), histórico de 24 horas (SQLite nativo), dashboard tático Lovelace e regras automáticas de segurança e alerta crítico.
+**Autor:** Vinicius Batista Duarte (`202411250040`) — **Disciplina:** IoT (2026.2)
+
+Sistema IoT completo que integra nós embarcados (**ESP32** e **ESP32-S3** em C com **ESP-IDF v6.1.1**), mensageria **MQTT** (**Eclipse Mosquitto**) e a plataforma profissional de automação **Home Assistant Core** executada em contêineres **Docker** no computador do grupo, oferecendo controle bidirecional do Bat-Sinal, persistência de estado (`retain`), monitoramento de saúde em tempo real (**LWT** + **Heartbeat**), histórico de 24 horas (SQLite nativo), dashboard tático Lovelace e regras automáticas de segurança e alerta crítico.
 
 > **Histórico de Branches:** A versão anterior do Projeto 3 (com Raspberry Pi, `gateway/`, InfluxDB e Adafruit IO) foi preservada integralmente na branch [`projeto-3-gateway`](../../tree/projeto-3-gateway). Esta branch `main` representa a evolução para o Projeto Final com **Docker + Home Assistant**.
 
@@ -24,9 +26,9 @@ Sistema IoT completo que integra nós embarcados (**ESP32-S3** em C com ESP-IDF)
 
 ```mermaid
 flowchart LR
-    subgraph Edge["Camada de Borda (ESP32-S3 na Rede Wi-Fi da Bancada)"]
-        A["Node A: bat-button<br/>Botão GPIO 4 + Debounce 250 ms<br/>LWT + Heartbeat 30 s"]
-        B["Node B: bat-signal<br/>LED GPIO 2<br/>LWT + Heartbeat 30 s"]
+    subgraph Edge["Camada de Borda (ESP32 / ESP32-S3 na Rede Wi-Fi da Bancada)"]
+        A["Node A: bat-button (ESP32)<br/>Botão GPIO 32 + Debounce 250 ms<br/>LWT + Heartbeat 30 s"]
+        B["Node B: bat-signal (ESP32-S3)<br/>LED GPIO 2<br/>LWT + Heartbeat 30 s"]
     end
 
     subgraph Host["Notebook do Grupo (Docker Compose — Rede gotham-net)"]
@@ -62,20 +64,23 @@ iot-dpgc-gotham/
 │           ├── automations.yaml              # Automações: Auto-Off (30 s), Acionamento Físico e Nó Offline
 │           └── dashboards/
 │               └── batcaverna.yaml           # Dashboard tático Lovelace da Batcaverna
-├── bat-button/                               # Firmware ESP-IDF do Node A (Botão / Publicador MQTT)
+├── bat-button/                               # Firmware ESP-IDF do Node A (ESP32 — Botão / Publicador MQTT)
 │   └── main/
 │       ├── app_main.c
 │       ├── mqtt_publisher.c                  # Controle bidirecional, debounce, evento físico, LWT e heartbeat
 │       ├── mqtt_publisher.h
 │       └── Kconfig.projbuild                 # Configuração do IP do broker via menuconfig
-├── bat-signal/                               # Firmware ESP-IDF do Node B (LED / Assinante MQTT)
+├── bat-signal/                               # Firmware ESP-IDF do Node B (ESP32-S3 — LED / Assinante MQTT)
 │   └── main/
 │       ├── app_main.c
 │       ├── mqtt_subscriber.c                 # Acionamento GPIO 2, LWT e heartbeat
 │       ├── mqtt_subscriber.h
 │       └── Kconfig.projbuild                 # Configuração do IP do broker via menuconfig
 ├── docs/
-│   ├── relatorio-tecnico.md                  # Relatório técnico completo do Projeto Final
+│   ├── imagens/                              # Prints e fotos da bancada validada
+│   ├── relatorio-tecnico.pdf                 # Relatório técnico final compilado em PDF (LaTeX)
+│   ├── relatorio-tecnico.tex                 # Fonte LaTeX do relatório técnico (com diagramas TikZ)
+│   ├── relatorio-tecnico.md                  # Relatório técnico em Markdown
 │   └── roteiro-video-backup.md               # Roteiro de gravação do vídeo backup
 ├── .gitignore
 └── README.md
@@ -87,7 +92,7 @@ iot-dpgc-gotham/
 
 | Componente | Onde roda | Função |
 |---|---|---|
-| **Node A (`bat-button`)** | ESP32-S3 | Lê o botão físico (`GPIO 4`, pull-up, borda de descida com debounce de `250 ms`), alterna o estado do Bat-Sinal com `retain=1`, publica evento físico dedicado (`bat_button/event`), mantém sincronia com comandos remotos do HA, publica LWT (`OFFLINE`) / `ONLINE` e envia telemetria de uptime a cada 30 s. |
+| **Node A (`bat-button`)** | ESP32 | Lê o botão físico (`GPIO 32`, pull-down interno, borda de subida com estabilização `20 ms`, debounce `250 ms` e aguardo de soltura), alterna o estado do Bat-Sinal com `retain=1`, publica evento físico dedicado (`bat_button/event`), mantém sincronia com comandos remotos do HA, publica LWT (`OFFLINE`) / `ONLINE` e envia telemetria de uptime a cada 30 s. |
 | **Node B (`bat-signal`)** | ESP32-S3 | Assina `gotham/dpgc/vinicius/batsignal` e aciona o LED (`GPIO 2`). Publica LWT (`OFFLINE`) / `ONLINE` e telemetria de uptime a cada 30 s. |
 | **Eclipse Mosquitto** | Docker (`:1883`) | Broker MQTT central rodando no notebook com `persistence true` para preservar mensagens `retain=true` mesmo após reinícios. |
 | **Home Assistant Core** | Docker (`:8123`) | Plataforma central: gerencia a entidade `light.bat_sinal`, sensores de conectividade/uptime, histórico de 24h em SQLite (`recorder`), Dashboard Lovelace e automações YAML. |
@@ -157,7 +162,11 @@ Em cada diretório (`bat-button/` e `bat-signal/`), configure o Wi-Fi da bancada
 - **Example Configuration** → `Broker URL` → `mqtt://<IP_DO_NOTEBOOK>:1883`
 
 ```bash
+# No Node A (bat-button):
+idf.py set-target esp32
+# No Node B (bat-signal):
 idf.py set-target esp32s3
+
 idf.py menuconfig
 idf.py build flash monitor
 ```
@@ -191,8 +200,11 @@ docker exec gotham-homeassistant python -m homeassistant --script check_config -
 
 ## 8. Entregáveis e Documentação
 
-- **Relatório Técnico**: [`docs/relatorio-tecnico.md`](docs/relatorio-tecnico.md)
-- **Roteiro do Vídeo Backup**: [`docs/roteiro-video-backup.md`](docs/roteiro-video-backup.md)
+- **Relatório Técnico (PDF compilado via LaTeX):** [`docs/relatorio-tecnico.pdf`](docs/relatorio-tecnico.pdf)
+- **Relatório Técnico (Fonte LaTeX + TikZ):** [`docs/relatorio-tecnico.tex`](docs/relatorio-tecnico.tex)
+- **Relatório Técnico (Markdown):** [`docs/relatorio-tecnico.md`](docs/relatorio-tecnico.md)
+- **Evidências da Bancada:** [`docs/imagens/`](docs/imagens/)
+- **Roteiro do Vídeo Backup:** [`docs/roteiro-video-backup.md`](docs/roteiro-video-backup.md)
 
 ---
 

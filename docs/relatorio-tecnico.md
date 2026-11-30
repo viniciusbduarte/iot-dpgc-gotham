@@ -3,9 +3,10 @@
 
 **Disciplina:** Internet das Coisas (IoT) — 2026.2  
 **Projeto:** Migração e Evolução do Sistema de Controle do Bat-Sinal (DPGC) para Home Assistant em Docker  
-**Integrantes:** _[Preencher nomes e matrículas do grupo]_  
+**Aluno:** Vinicius Batista Duarte — **Matrícula:** `202411250040`  
 **Data da Entrega / Apresentação:** 01/12/2026  
-**Repositório GitHub:** `https://github.com/viniciusbduarte/iot-dpgc-gotham` (branch `main`; versão anterior do Projeto 3 arquivada na branch `projeto-3-gateway`)
+**Repositório GitHub:** `https://github.com/viniciusbduarte/iot-dpgc-gotham` (branch `main`; versão anterior do Projeto 3 arquivada na branch `projeto-3-gateway`)  
+**Versão em PDF (LaTeX):** [`relatorio-tecnico.pdf`](relatorio-tecnico.pdf) | **Fonte LaTeX:** [`relatorio-tecnico.tex`](relatorio-tecnico.tex)
 
 ---
 
@@ -15,7 +16,7 @@ A evolução de sistemas de Internet das Coisas (IoT) de protótipos artesanais 
 
 Neste **Projeto Final (2026.2)**, o sistema foi migrado e evoluído para uma arquitetura moderna, portátil e profissional baseada em **contêineres Docker** executados diretamente no notebook do grupo, unificando:
 
-1. **Camada de Borda (ESP32-S3 em C / ESP-IDF):** reaproveitamento integral da montagem física do **Node A (Bat-Button)** e do **Node B (Bat-Sinal)**, aprimorados com configuração parametrizada do broker (`Kconfig`), detecção confiável de quedas por **Last Will and Testament (LWT)**, debounce de software no botão físico e separação de evento físico para automações críticas.
+1. **Camada de Borda (ESP32 e ESP32-S3 em C / ESP-IDF v6.1.1):** reaproveitamento integral da montagem física do **Node A (Bat-Button — ESP32 clássico, `GPIO 32`)** e do **Node B (Bat-Sinal — ESP32-S3, `GPIO 2`)**, aprimorados com configuração parametrizada do broker (`Kconfig`), detecção confiável de quedas por **Last Will and Testament (LWT)**, debounce robusto no botão físico e separação de evento físico para automações críticas.
 2. **Camada de Mensageria (Eclipse Mosquitto 2 via Docker):** broker MQTT com persistência em disco habilitada, assegurando retenção (`retain=true`) do último estado real do Bat-Sinal mesmo após reinicializações.
 3. **Camada de Automação, Histórico e Interface (Home Assistant Core via Docker):** substituição do gateway customizado, do InfluxDB externo e do dashboard na nuvem por uma plataforma unificada com banco **SQLite nativo (`recorder`)**, **Dashboard Lovelace tático da Batcaverna** e **regras declarativas de automação em YAML**.
 
@@ -29,9 +30,9 @@ Toda a camada servidora opera isolada em uma rede Docker bridge (`gotham-net`) d
 
 ```mermaid
 flowchart LR
-    subgraph Edge["Camada de Borda — Bancada (ESP32-S3)"]
-        A["Node A: bat-button<br/>Botão GPIO 4 + Debounce 250 ms<br/>LWT (keepalive 15s) + Heartbeat 30s"]
-        B["Node B: bat-signal<br/>LED / Relé GPIO 2<br/>LWT (keepalive 15s) + Heartbeat 30s"]
+    subgraph Edge["Camada de Borda — Bancada (ESP32 / ESP32-S3)"]
+        A["Node A: bat-button (ESP32)<br/>Botão GPIO 32 + Debounce 250 ms<br/>LWT (keepalive 15s) + Heartbeat 30s"]
+        B["Node B: bat-signal (ESP32-S3)<br/>LED / Relé GPIO 2<br/>LWT (keepalive 15s) + Heartbeat 30s"]
     end
 
     subgraph Host["Notebook do Grupo — Docker Compose (gotham-net)"]
@@ -113,6 +114,10 @@ persistence_location /mosquitto/data/
 log_dest stdout
 ```
 
+![Docker Desktop com os contêineres Mosquitto e Home Assistant em execução e logs MQTT reais](imagens/docker.png)
+
+![Montagem física na bancada com Node A (ESP32 + push-button) e Node B (ESP32-S3 + LED)](imagens/protoboard.jpg)
+
 ---
 
 ## 3. Árvore de Tópicos MQTT, QoS, Retain e LWT
@@ -169,16 +174,16 @@ sequenceDiagram
 
 ---
 
-## 4. Implementação dos Nós Embarcados (ESP-IDF)
+## 4. Implementação dos Nós Embarcados (ESP-IDF v6.1.1)
 
-Ambos os nós utilizam a placa **ESP32-S3** programada em C com **ESP-IDF v5.x** e o componente oficial `esp-mqtt`. O endereço IP do broker foi desacoplado do código-fonte por meio de `CONFIG_BROKER_URL` em `Kconfig.projbuild`, permitindo reendereçamento rápido na bancada via `idf.py menuconfig`.
+Os nós utilizam **ESP32 clássico** (Node A — `bat-button`) e **ESP32-S3** (Node B — `bat-signal`) programados em C com **ESP-IDF v6.1.1** e o componente oficial `esp-mqtt`. O endereço IP do broker foi desacoplado do código-fonte por meio de `CONFIG_BROKER_URL` em `Kconfig.projbuild`, permitindo reendereçamento rápido na bancada via `idf.py menuconfig`.
 
 ### 4.1 Node A — Bat-Button (`bat-button/main/mqtt_publisher.c`)
 
 Principais evoluções implementadas no Node A:
 - **Last Will and Testament (LWT) com `keepalive = 15 s`**: ao estabelecer a sessão MQTT, o Node A registra o testamento `OFFLINE` (QoS 1, `retain=1`) em `gotham/dpgc/vinicius/bat_button/availability`. Em desconexões abruptas (perda de energia ou queda de Wi-Fi), o broker detecta a ausência de `PINGREQ` em ~1,5× o intervalo de keepalive (~22,5 s) e publica automaticamente `OFFLINE`.
 - **Sincronização bidirecional**: o Node A assina `gotham/dpgc/vinicius/batsignal` e atualiza sua variável interna `signal_on` sempre que o estado é alterado pelo dashboard do Home Assistant ou pela Automação 1 (Auto-Off), impedindo que o próximo clique físico fique invertido.
-- **Debounce de software (`250 ms`)**: filtra repiques mecânicos do push-button em `GPIO 4` utilizando `esp_timer_get_time()`.
+- **Debounce robusto de software (`250 ms` + estabilização de `20 ms` + espera de soltura)**: filtra repiques mecânicos na pressão e na soltura do push-button em `GPIO 32` utilizando `esp_timer_get_time()` e `xQueueReset()`.
 - **Evento físico dedicado**: além de publicar o novo estado com `retain=1` em `batsignal`, envia um pulso não retido em `bat_button/event` para acionar a Automação 2A.
 
 Trecho comentado do núcleo de inicialização e publicação (`bat-button/main/mqtt_publisher.c`):
@@ -197,30 +202,45 @@ esp_mqtt_client_config_t mqtt_cfg = {
     },
 };
 
-/* Tarefa de publicação com debounce de 250 ms */
+/* Tarefa de publicação com estabilização (20 ms), debounce (250 ms) e espera de soltura */
 static void button_publish_task(void *pvParameters)
 {
     int button_event;
     int64_t last_press_us = 0;
 
     while (xQueueReceive(button_queue, &button_event, portMAX_DELAY)) {
+        vTaskDelay(pdMS_TO_TICKS(BUTTON_SETTLE_MS));
+        if (gpio_get_level(BUTTON_GPIO) != 1) {
+            xQueueReset(button_queue);
+            continue;
+        }
+
         int64_t now_us = esp_timer_get_time();
         if ((now_us - last_press_us) < BUTTON_DEBOUNCE_US) {
+            xQueueReset(button_queue);
             continue; /* Descarta repiques mecânicos dentro da janela de 250 ms */
         }
         last_press_us = now_us;
 
         if (!mqtt_connected) {
-            continue;
+            ESP_LOGW(TAG, "Mensagem descartada: cliente MQTT desconectado");
+        } else {
+            signal_on = !signal_on;
+            const char *payload = signal_on ? "BAT_SIGNAL_ON" : "BAT_SIGNAL_OFF";
+
+            /* Estado principal retido (retain=1) para sincronia com Node B e Home Assistant */
+            int message_id = esp_mqtt_client_publish(client, MQTT_TOPIC, payload, 0, 1, 1);
+            if (message_id >= 0) {
+                /* Evento físico não retido (retain=0) para disparar a Automação 2A */
+                esp_mqtt_client_publish(client, EVENT_TOPIC, payload, 0, 1, 0);
+            }
         }
 
-        signal_on = !signal_on;
-        const char *payload = signal_on ? "BAT_SIGNAL_ON" : "BAT_SIGNAL_OFF";
-
-        /* Estado principal retido (retain=1) para sincronia com Node B e Home Assistant */
-        esp_mqtt_client_publish(client, MQTT_TOPIC, payload, 0, 1, 1);
-        /* Evento físico não retido (retain=0) para disparar a Automação 2A */
-        esp_mqtt_client_publish(client, EVENT_TOPIC, payload, 0, 1, 0);
+        while (gpio_get_level(BUTTON_GPIO) == 1) {
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
+        vTaskDelay(pdMS_TO_TICKS(BUTTON_RELEASE_DEBOUNCE_MS));
+        xQueueReset(button_queue);
     }
 }
 ```
@@ -298,8 +318,7 @@ O dashboard foi estruturado em YAML e registrado na barra lateral do Home Assist
 4. Gráfico `history-graph` configurado para as últimas **24 horas** (`hours_to_show: 24`), alimentado pelo banco SQLite nativo.
 5. Cartão `logbook` para auditoria rápida dos eventos recentes.
 
-> **[INSERIR PRINT 1: Dashboard da Batcaverna com Bat-Sinal DESLIGADO e ambos os nós ONLINE]**  
-> **[INSERIR PRINT 2: Dashboard da Batcaverna com Bat-Sinal ATIVO (ícone iluminado) e Histórico 24h preenchido]**
+![Dashboard da Batcaverna com entidades, histórico 24h preenchido, Logbook e notificações](imagens/dashboard.png)
 
 ### 5.3 Regras de Automação (`automations.yaml`)
 
@@ -358,26 +377,25 @@ Foram implementadas três regras declarativas cobrindo todos os cenários operac
   mode: parallel
 ```
 
-> **[INSERIR PRINT 3: Tela de Automações do Home Assistant exibindo os últimos disparos]**  
-> **[INSERIR PRINT 4: Notificações Persistentes geradas (Acionamento Físico, Auto-Off e Nó Offline)]**
+![Tela de Automações do Home Assistant exibindo as 3 regras ativas, últimos disparos e badge de notificações](imagens/automations.png)
 
 ---
 
 ## 6. Testes Realizados e Validação
 
-Os testes foram conduzidos em duas etapas: (i) validação lógica em bancada virtual com `mosquitto_pub`/`mosquitto_sub` e `check_config` do Home Assistant; (ii) validação integrada com os dois módulos ESP32-S3 físicos na rede Wi-Fi da bancada.
+Os testes foram conduzidos em duas etapas: (i) validação lógica em bancada virtual com `mosquitto_pub`/`mosquitto_sub` e `check_config` do Home Assistant; (ii) validação integrada na bancada física com o **Node A (ESP32)** e o **Node B (ESP32-S3)** conectados via Wi-Fi ao notebook executando a stack Docker. Todos os cenários funcionaram integralmente:
 
-| # | Caso de Teste | Procedimento Executado | Resultado Esperado | Status |
+| # | Caso de Teste | Procedimento Executado | Resultado Observado | Status |
 |---|---|---|---|---|
-| **CT-01** | Inicialização da stack Docker | `docker compose up -d` e configuração da integração MQTT (`mosquitto:1883`) | Contêineres saudáveis; Home Assistant acessível em `http://localhost:8123` com entidades carregadas | _[Validar na bancada]_ |
-| **CT-02** | Acionamento físico → Dashboard | Pressionar push-button no Node A (`GPIO 4`) | LED do Node B acende em < 200 ms; `light.bat_sinal` muda para `ON` (amarelo); surge notificação persistente (Automação 2A) | _[Validar na bancada]_ |
-| **CT-03** | Comando virtual → Hardware | Clicar no botão virtual do Dashboard para ligar/desligar | LED do Node B alterna imediatamente; Node A sincroniza `signal_on` e próximo clique físico não fica invertido | _[Validar na bancada]_ |
-| **CT-04** | Automação 1 (Segurança / Auto-Off) | Acionar o Bat-Sinal e aguardar 30 segundos sem intervenção | Home Assistant envia `BAT_SIGNAL_OFF` (`retain=1`), apaga LED no Node B, atualiza dashboard e gera notificação | _[Validar na bancada]_ |
-| **CT-05** | Persistência (`retain=true`) | Deixar o Bat-Sinal ligado, reiniciar contêiner `homeassistant` (e/ou ESP32 Node B) | Estado real `ON` é restaurado imediatamente ao reconectar ao broker Mosquitto | _[Validar na bancada]_ |
-| **CT-06** | Monitoramento de Saúde (LWT) e Automação 2B | Desconectar alimentação USB do Node A ou Node B | Após ~22 s, broker publica `OFFLINE` (LWT), dashboard exibe nó desconectado e dispara notificação persistente | _[Validar na bancada]_ |
-| **CT-07** | Histórico 24h (SQLite nativo) | Realizar múltiplos ciclos ON/OFF e inspecionar `history-graph` | Barra de histórico e Logbook registram fielmente cada transição com timestamp local (`America/Sao_Paulo`) | _[Validar na bancada]_ |
+| **CT-01** | Inicialização da stack Docker | `docker compose up -d` e configuração da integração MQTT (`mosquitto:1883`) | Contêineres saudáveis; Home Assistant acessível em `http://localhost:8123` com entidades carregadas | **Aprovado** |
+| **CT-02** | Acionamento físico → Dashboard | Pressionar push-button no Node A (`GPIO 32`) | LED do Node B (`GPIO 2`) acendeu imediatamente; `light.bat_sinal` mudou para `ON` (amarelo) e disparou notificação persistente (Automação 2A) | **Aprovado** |
+| **CT-03** | Comando virtual → Hardware | Clicar no botão virtual do Dashboard para ligar/desligar | LED do Node B alternou em tempo real; Node A sincronizou `signal_on` e próximo clique físico não ficou invertido | **Aprovado** |
+| **CT-04** | Automação 1 (Segurança / Auto-Off) | Acionar o Bat-Sinal e aguardar 30 segundos sem intervenção | Home Assistant enviou `BAT_SIGNAL_OFF` (`retain=1`), apagou LED no Node B, atualizou dashboard e gerou notificação | **Aprovado** |
+| **CT-05** | Persistência (`retain=true`) | Deixar o Bat-Sinal ligado, reiniciar contêiner `homeassistant` e/ou ESP32 Node B | Estado retido preservado em `mosquitto.db` e restaurado automaticamente após reconexão | **Aprovado** |
+| **CT-06** | Monitoramento de Saúde (LWT) e Automação 2B | Desconectar alimentação USB do Node A ou Node B | Após ~22 s de timeout, broker publicou `OFFLINE` (LWT), dashboard exibiu nó desconectado e disparou notificação persistente | **Aprovado** |
+| **CT-07** | Histórico 24h (SQLite nativo) | Realizar múltiplos ciclos ON/OFF e inspecionar `history-graph` | Barra de histórico e Logbook registraram fielmente cada transição com timestamp local (`America/Sao_Paulo`) | **Aprovado** |
 
-> **[INSERIR PRINT 5: Logs do monitor serial (`idf.py monitor`) do Node A e Node B e foto da montagem física na bancada]**
+![Demonstração integrada na bancada com LED aceso na protoboard sincronizado ao ícone ativo do Bat-Sinal no monitor](imagens/protoboard-tela.jpg)
 
 ---
 

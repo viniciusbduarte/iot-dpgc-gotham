@@ -1,0 +1,1174 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazilian]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,top=2.2cm,bottom=2.2cm,left=2.2cm,right=2.2cm,headheight=14pt]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage[colorlinks=true,linkcolor=gothamBlue,urlcolor=gothamBlue,citecolor=gothamBlue]{hyperref}
+
+% Paleta de cores do documento
+\definecolor{gothamDark}{HTML}{1B2432}
+\definecolor{gothamBlue}{HTML}{1D4E89}
+\definecolor{gothamGold}{HTML}{C98A00}
+\definecolor{gothamBg}{HTML}{F7F9FC}
+\definecolor{gothamBorder}{HTML}{D0D7DE}
+\definecolor{codeGreen}{HTML}{2A6F4E}
+\definecolor{codeGray}{HTML}{57606A}
+\definecolor{codePurple}{HTML}{6F42C1}
+\definecolor{okGreen}{HTML}{1A7F37}
+\definecolor{warnOrange}{HTML}{B35900}
+
+% Configuracao de cabecalho e rodape
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{codeGray} Central de Comando de Gotham (DPGC) --- Home Assistant \& Docker}
+\fancyhead[R]{\small\color{codeGray} IoT 2026.2}
+\fancyfoot[L]{\small\color{codeGray} Vinicius Batista Duarte (Matrícula: 202411250040)}
+\fancyfoot[R]{\small\color{codeGray} Página \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Estilo de secoes usando macros nativas do LaTeX (sem dependencia de titlesec)
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{\z@}{-3.5ex \@plus -1ex \@minus -.2ex}{2.3ex \@plus .2ex}{\normalfont\Large\bfseries\color{gothamDark}}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}{-3.25ex \@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\large\bfseries\color{gothamBlue}}}
+\renewcommand{\subsubsection}{\@startsection{subsubsection}{3}{\z@}{-3.0ex \@plus -1ex \@minus -.2ex}{1.0ex \@plus .2ex}{\normalfont\normalsize\bfseries\color{gothamDark}}}
+\makeatother
+
+\captionsetup{font=small,labelfont=bf,justification=centering}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+% Suporte a acentos em listings sob pdflatex
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{gothamBg},
+  frame=single,
+  rulecolor=\color{gothamBorder},
+  numbers=left,
+  numberstyle=\tiny\color{codeGray},
+  numbersep=8pt,
+  breaklines=true,
+  breakatwhitespace=false,
+  showstringspaces=false,
+  tabsize=4,
+  captionpos=b,
+  keywordstyle=\bfseries\color{gothamBlue},
+  commentstyle=\itshape\color{codeGreen},
+  stringstyle=\color{codePurple},
+  xleftmargin=12pt,
+  framexleftmargin=8pt,
+  literate=
+    {á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1
+    {Á}{{\'A}}1 {À}{{\`A}}1 {Â}{{\^A}}1 {Ã}{{\~A}}1
+    {é}{{\'e}}1 {ê}{{\^e}}1 {É}{{\'E}}1 {Ê}{{\^E}}1
+    {í}{{\'i}}1 {Í}{{\'I}}1
+    {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1
+    {Ó}{{\'O}}1 {Ô}{{\^O}}1 {Õ}{{\~O}}1
+    {ú}{{\'u}}1 {Ú}{{\'U}}1
+    {ç}{{\c{c}}}1 {Ç}{{\c{C}}}1
+    {—}{{---}}1 {–}{{--}}1 {°}{{\textdegree}}1
+    {→}{{->}}1 {≥}{{>=}}1 {≤}{{<=}}1
+}
+
+\lstdefinelanguage{yaml}{
+  keywords={true,false,null,yes,no,services,image,container_name,restart,ports,volumes,networks,driver,depends_on,environment,mqtt,light,binary_sensor,sensor,recorder,lovelace,automation,homeassistant,triggers,trigger,conditions,actions,action,target,data,mode,views,cards,entities},
+  sensitive=false,
+  comment=[l]{\#},
+  morestring=[b]",
+  morestring=[b]'
+}
+
+\begin{document}
+
+% ==============================================================================
+% CAPA
+% ==============================================================================
+\begin{titlepage}
+  \thispagestyle{empty}
+  \centering
+  \vspace*{1.0cm}
+
+  {\large\bfseries\color{gothamBlue} DISCIPLINA DE INTERNET DAS COISAS (IoT) --- 2026.2\par}
+  \vspace{0.3cm}
+  {\normalsize\color{codeGray} Relatório Técnico Final de Implementação e Validação\par}
+
+  \vspace{2.2cm}
+  \begin{tikzpicture}
+    \node[draw=gothamBlue, line width=1.4pt, rounded corners=8pt, fill=gothamBg, inner sep=18pt, text width=0.88\textwidth, align=center] {
+      {\LARGE\bfseries\color{gothamDark} A Central de Comando de Gotham no Home Assistant\par}
+      \vspace{0.6cm}
+      {\large\color{gothamBlue} Migração e Evolução do Sistema de Controle do Bat-Sinal (DPGC) com Nós ESP32/ESP32-S3, MQTT (Mosquitto) e Home Assistant Core em Docker\par}
+    };
+  \end{tikzpicture}
+
+  \vspace{2.2cm}
+  \begin{tabular}{rl}
+    \toprule
+    \textbf{Aluno:} & Vinicius Batista Duarte \\
+    \textbf{Matrícula:} & 202411250040 \\
+    \textbf{Data de Entrega:} & 01/12/2026 \\
+    \textbf{Repositório GitHub:} & \url{https://github.com/viniciusbduarte/iot-dpgc-gotham} \\
+    \textbf{Branch Principal:} & \texttt{main} (Projeto 3 arquivado em \texttt{projeto-3-gateway}) \\
+    \bottomrule
+  \end{tabular}
+
+  \vfill
+  {\small\color{codeGray}
+    Documento técnico elaborado com diagramas vetoriais de arquitetura, árvore de tópicos MQTT, código-fonte comentado em ESP-IDF v6.1.1, especificações YAML do Home Assistant, evidências visuais em bancada física e análise crítica de segurança.
+  \par}
+  \vspace{0.6cm}
+\end{titlepage}
+
+% ==============================================================================
+% SUMÁRIO E LISTA DE FIGURAS
+% ==============================================================================
+{\small
+\setlength{\parskip}{0.1em}
+\tableofcontents
+\vspace{0.35cm}
+\listoffigures
+}
+\newpage
+
+% ==============================================================================
+% 1. INTRODUÇÃO E OBJETIVOS
+% ==============================================================================
+\section{Introdução e Objetivos}
+
+A evolução de soluções de Internet das Coisas (IoT) de protótipos acadêmicos para plataformas sustentáveis em ambientes residenciais, prediais ou corporativos demanda padronização de mensageria, persistência confiável de estado, observabilidade de conectividade e facilidade de implantação. No Projeto 3 da disciplina, o sistema de acionamento do Bat-Sinal do Departamento de Polícia de Gotham City (DPGC) operava sobre uma pilha fragmentada composta por um gateway Linux dedicado (Raspberry Pi), broker Mosquitto local, script Python customizado (\texttt{gotham\_gateway.py}), banco de séries temporais InfluxDB 1.x e interface externa na nuvem (Adafruit IO).
+
+Neste \textbf{Projeto Final (2026.2)}, todo o sistema foi migrado e evoluído para uma arquitetura local, modular e reproduzível baseada em \textbf{contêineres Docker} executados diretamente no notebook do grupo, consolidando três pilares principais:
+
+\begin{enumerate}[leftmargin=1.4em]
+  \item \textbf{Camada de Borda (ESP-IDF v6.1.1):} reaproveitamento integral da montagem física dos dois nós embarcados — \textbf{Node A (\texttt{bat-button})} em \textbf{ESP32} clássico (\texttt{GPIO 32}) e \textbf{Node B (\texttt{bat-signal})} em \textbf{ESP32-S3} (\texttt{GPIO 2}) — aprimorados com parametrização do broker via \texttt{Kconfig}, debounce completo de botão físico, sincronização bidirecional de estado, evento exclusivo de clique físico, \textit{Last Will and Testament} (LWT) e telemetria periódica em JSON.
+  \item \textbf{Camada de Mensageria (Eclipse Mosquitto 2 em Docker):} broker MQTT central operando na rede local com persistência em disco (\texttt{persistence true}), garantindo preservação de mensagens retidas (\texttt{retain=true}) mesmo após reinicializações de contêineres ou microcontroladores.
+  \item \textbf{Camada de Automação, Histórico e Interface (Home Assistant Core em Docker):} substituição do gateway customizado, do InfluxDB externo e da nuvem Adafruit IO por uma plataforma profissional unificada com banco \textbf{SQLite nativo (\texttt{recorder})}, \textbf{Dashboard Lovelace tático da Batcaverna} e \textbf{regras declarativas de automação em YAML} para segurança e alertas críticos.
+\end{enumerate}
+
+% ==============================================================================
+% 2. ARQUITETURA DO SISTEMA E INFRAESTRUTURA DOCKER
+% ==============================================================================
+\section{Arquitetura do Sistema e Infraestrutura Docker}
+
+\subsection{Visão Geral da Arquitetura}
+
+Toda a camada central executa isolada em uma rede Docker bridge dedicada (\texttt{gotham-net}) no computador hospedeiro (Windows 11 com Docker Desktop e WSL2), expondo na rede Wi-Fi de 2{,}4~GHz da bancada apenas as portas necessárias: \texttt{1883/TCP} para o protocolo MQTT dos nós embarcados e \texttt{8123/TCP} para o painel Web e aplicativo Companion App. A Figura~\ref{fig:arquitetura} ilustra o fluxo completo entre as camadas.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=1.4cm and 2.0cm,
+    box/.style={draw=gothamBlue, thick, rounded corners=6pt, fill=white, minimum width=4.3cm, minimum height=1.55cm, align=center, font=\small},
+    dockerbox/.style={draw=gothamGold, very thick, rounded corners=6pt, fill=white, minimum width=4.6cm, minimum height=1.75cm, align=center, font=\small},
+    userbox/.style={draw=okGreen, thick, rounded corners=6pt, fill=white, minimum width=3.8cm, minimum height=1.55cm, align=center, font=\small},
+    group/.style={draw=gothamBorder, dashed, thick, rounded corners=8pt, fill=gothamBg, inner sep=14pt},
+    edge/.style={-{Stealth[length=2.5mm]}, thick, color=gothamDark},
+    lbl/.style={font=\scriptsize\ttfamily, fill=white, inner sep=2pt, align=center}
+  ]
+    % Edge Nodes
+    \node[box] (nodeA) {\textbf{Node A: bat-button}\\ESP32 Clássico (GPIO 32)\\Botão + Debounce 250 ms\\LWT (k=15s) + Uptime (30s)};
+    \node[box, below=1.8cm of nodeA] (nodeB) {\textbf{Node B: bat-signal}\\ESP32-S3 (GPIO 2)\\LED / Atuador do Bat-Sinal\\LWT (k=15s) + Uptime (30s)};
+
+    % Docker Host
+    \node[dockerbox, right=5.0cm of nodeA] (mosq) {\textbf{Eclipse Mosquitto 2}\\Container \texttt{gotham-mosquitto}\\Portas \texttt{1883} (MQTT) / \texttt{9001} (WS)\\\texttt{persistence true} + Retain + LWT};
+    \node[dockerbox, below=1.8cm of mosq] (ha) {\textbf{Home Assistant Core}\\Container \texttt{gotham-homeassistant}\\Porta \texttt{8123} (HTTP)\\SQLite Recorder + Lovelace + YAML};
+
+    % User
+    \node[userbox, right=3.4cm of $(mosq)!0.5!(ha)$] (user) {\textbf{Operador / DPGC}\\Navegador Web ou\\Companion App\\(\texttt{localhost:8123})};
+
+    % Background groups
+    \begin{scope}[on background layer]
+      \node[group, fit=(nodeA)(nodeB), label={[font=\small\bfseries\color{gothamBlue}]above:Camada de Borda (Wi-Fi 2{,}4 GHz)}] (edgeGrp) {};
+      \node[group, fit=(mosq)(ha), label={[font=\small\bfseries\color{gothamGold}]above:Notebook Docker (\texttt{gotham-net})}] (hostGrp) {};
+    \end{scope}
+
+    % Connections
+    \draw[edge] ([yshift=8pt]nodeA.east) -- node[lbl, above, yshift=3pt] {PUB \texttt{batsignal (r=1)}\\PUB \texttt{bat\_button/event}\\PUB \texttt{availability / telemetry}} ([yshift=8pt]mosq.west);
+    \draw[edge] ([yshift=-10pt]mosq.west) -- node[lbl, below, yshift=-3pt] {SUB \texttt{batsignal} (sincronia)} ([yshift=-10pt]nodeA.east);
+
+    \draw[edge] ([xshift=-12pt]mosq.south west) -- node[lbl, sloped, above] {SUB \texttt{batsignal} (QoS 1)} ([yshift=8pt]nodeB.north east);
+    \draw[edge] ([yshift=-6pt]nodeB.east) -- node[lbl, sloped, below] {PUB \texttt{availability} + \texttt{telemetry}} ([xshift=-6pt]mosq.south);
+
+    \draw[edge, <->] (mosq.south) -- node[lbl, fill=gothamBg, right, xshift=2pt] {\texttt{mosquitto:1883}\\MQTT Bidirecional} (ha.north);
+    \draw[edge, <->] (ha.east) -- node[lbl, above, sloped] {HTTP / WebSocket} (user.west);
+  \end{tikzpicture}
+  }
+  \caption{Arquitetura completa do sistema em camadas (Borda ESP32/ESP32-S3, Docker e Interface).}
+  \label{fig:arquitetura}
+\end{figure}
+
+\subsection{Comparativo Evolutivo: Projeto 3 vs. Projeto Final}
+
+A Tabela~\ref{tab:comparativo} resume os ganhos arquiteturais obtidos na migração da branch \texttt{projeto-3-gateway} para a branch \texttt{main}.
+
+\begin{table}[H]
+  \centering
+  \caption{Comparativo técnico entre a arquitetura do Projeto 3 e o Projeto Final.}
+  \label{tab:comparativo}
+  \small
+  \begin{tabularx}{\textwidth}{>{\bfseries}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+    \toprule
+    Dimensão & Projeto 3 (\texttt{projeto-3-gateway}) & Projeto Final (\texttt{main}) \\
+    \midrule
+    Infraestrutura Central & Raspberry Pi físico + serviços \texttt{systemd} & Contêineres Docker (\texttt{docker-compose.yml}) no notebook \\
+    Broker MQTT & Mosquitto instalado via \texttt{apt} & Contêiner \texttt{eclipse-mosquitto:2} com persistência em volume \\
+    Banco de Histórico & InfluxDB 1.x separado + script Python & SQLite nativo embutido no Home Assistant (\texttt{recorder}) \\
+    Dashboard e Controle & Adafruit IO (dependente de internet) & Home Assistant Lovelace local (zero dependência de nuvem) \\
+    Monitoramento de Saúde & Keep-alive periódico sem LWT & Tópicos individuais de \texttt{availability} com \textbf{MQTT LWT} (\texttt{OFFLINE} imediato) + telemetria JSON \\
+    Regras de Automação & Inexistentes (apenas repasse de estado) & 3 automações YAML nativas (Auto-Off 30 s, Alerta Físico e Alerta de Nó Offline) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Orquestração Docker (\texttt{docker-compose.yml} e \texttt{mosquitto.conf})}
+
+Optou-se por uma rede bridge dedicada (\texttt{gotham-net}) com publicação explícita de portas em vez de \texttt{network\_mode: host}, assegurando plena portabilidade no Docker Desktop para Windows e permitindo resolução interna de DNS entre os contêineres (\texttt{mosquitto:1883}).
+
+\begin{lstlisting}[language=yaml,caption={Orquestração dos contêineres em \texttt{docker/docker-compose.yml}.}]
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: gotham-mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - ./mosquitto/data:/mosquitto/data
+      - ./mosquitto/log:/mosquitto/log
+    networks:
+      - gotham-net
+
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: gotham-homeassistant
+    restart: unless-stopped
+    depends_on:
+      - mosquitto
+    environment:
+      - TZ=America/Sao_Paulo
+    ports:
+      - "8123:8123"
+    volumes:
+      - ./homeassistant/config:/config
+    networks:
+      - gotham-net
+
+networks:
+  gotham-net:
+    driver: bridge
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Configuração do broker Eclipse Mosquitto em \texttt{docker/mosquitto/config/mosquitto.conf}.}]
+# Broker MQTT Local - Central de Comando de Gotham (DPGC)
+listener 1883 0.0.0.0
+protocol mqtt
+
+listener 9001 0.0.0.0
+protocol websockets
+
+# Modo aberto para bancada de laboratorio (documentado na analise de seguranca)
+allow_anonymous true
+
+# Persistência ativada para preservar mensagens retidas (retain=true) após reinício
+persistence true
+persistence_location /mosquitto/data/
+
+log_dest stdout
+log_type error
+log_type warning
+log_type notice
+log_type information
+\end{lstlisting}
+
+A Figura~\ref{fig:docker} comprova os contêineres ativos no Docker Desktop juntamente com os logs reais do broker Mosquitto registrando conexões dos clientes ESP32 (\texttt{k15}), desconexões LWT por \textit{timeout} e gravação periódica da base persistente em \texttt{/mosquitto/data//mosquitto.db}. A Figura~\ref{fig:protoboard} apresenta a montagem física utilizada na bancada.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth,height=0.42\textheight,keepaspectratio]{imagens/docker.png}
+  \caption{Stack Docker Desktop em execução com \texttt{homeassistant} e \texttt{mosquitto}, evidenciando conexões MQTT reais (\texttt{k15}), timeouts LWT e persistência em \texttt{mosquitto.db}.}
+  \label{fig:docker}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth,height=0.36\textheight,keepaspectratio]{imagens/protoboard.jpg}
+  \caption{Montagem física na bancada: Node A (ESP32 com push-button na protoboard) e Node B (ESP32-S3 acionando o LED do Bat-Sinal via resistor limitador).}
+  \label{fig:protoboard}
+\end{figure}
+
+% ==============================================================================
+% 3. ÁRVORE DE TÓPICOS MQTT, PERSISTÊNCIA E LWT
+% ==============================================================================
+\section{Árvore de Tópicos MQTT, Persistência e Monitoramento de Saúde}
+
+\subsection{Hierarquia de Tópicos}
+
+Para suportar controle bidirecional sem ambiguidades, diferenciar acionamentos físicos de virtuais e monitorar individualmente a disponibilidade de cada placa, a árvore de tópicos foi estruturada sob o prefixo \texttt{gotham/dpgc/vinicius/}, conforme representado na Figura~\ref{fig:mqtt_tree}.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    root/.style={draw=gothamDark, very thick, rounded corners=4pt, fill=gothamDark, text=white, font=\small\ttfamily\bfseries, inner sep=7pt},
+    branch/.style={draw=gothamBlue, thick, rounded corners=4pt, fill=gothamBg, font=\small\ttfamily\bfseries, inner sep=6pt},
+    leaf/.style={draw=gothamGold, thick, rounded corners=4pt, fill=white, font=\scriptsize\ttfamily, inner sep=6pt, align=left},
+    conn/.style={-{Stealth[length=2mm]}, thick, color=gothamBlue}
+  ]
+    \node[root] (root) {gotham/dpgc/vinicius/};
+
+    \node[branch, right=1.8cm of root, yshift=2.8cm] (main) {batsignal};
+    \node[branch, right=1.8cm of root] (btn) {bat\_button/};
+    \node[branch, right=1.8cm of root, yshift=-3.0cm] (sig) {bat\_signal/};
+
+    \node[leaf, right=1.4cm of main] (main_d) {\textbf{BAT\_SIGNAL\_ON / OFF} (QoS 1, \textbf{retain=1})\\Controle bidirecional e persistência do estado real};
+
+    \node[leaf, right=1.4cm of btn, yshift=1.25cm] (btn_ev) {\textbf{event} (QoS 1, retain=0)\\Pulso exclusivo de clique físico (Automação 2A)};
+    \node[leaf, right=1.4cm of btn] (btn_av) {\textbf{availability} (QoS 1, \textbf{retain=1})\\Status \texttt{ONLINE}/\texttt{OFFLINE} do Node A via LWT};
+    \node[leaf, right=1.4cm of btn, yshift=-1.25cm] (btn_tel) {\textbf{telemetry} (QoS 1, retain=0)\\Heartbeat JSON com \texttt{uptime\_s} a cada 30 s};
+
+    \node[leaf, right=1.4cm of sig, yshift=0.7cm] (sig_av) {\textbf{availability} (QoS 1, \textbf{retain=1})\\Status \texttt{ONLINE}/\texttt{OFFLINE} do Node B via LWT};
+    \node[leaf, right=1.4cm of sig, yshift=-0.7cm] (sig_tel) {\textbf{telemetry} (QoS 1, retain=0)\\Heartbeat JSON com \texttt{uptime\_s} a cada 30 s};
+
+    \draw[conn] (root.east) -- ++(0.6,0) |- (main.west);
+    \draw[conn] (root.east) -- (btn.west);
+    \draw[conn] (root.east) -- ++(0.6,0) |- (sig.west);
+
+    \draw[conn] (main.east) -- (main_d.west);
+    \draw[conn] (btn.east) -- ++(0.5,0) |- (btn_ev.west);
+    \draw[conn] (btn.east) -- (btn_av.west);
+    \draw[conn] (btn.east) -- ++(0.5,0) |- (btn_tel.west);
+    \draw[conn] (sig.east) -- ++(0.5,0) |- (sig_av.west);
+    \draw[conn] (sig.east) -- ++(0.5,0) |- (sig_tel.west);
+  \end{tikzpicture}
+  }
+  \caption{Árvore hierárquica de tópicos MQTT no namespace \texttt{gotham/dpgc/vinicius/}.}
+  \label{fig:mqtt_tree}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Especificação completa dos tópicos MQTT, QoS, retenção e papéis.}
+  \label{tab:topicos}
+  \scriptsize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{>{\ttfamily\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}p{1.6cm} >{\raggedright\arraybackslash}p{2.1cm} >{\ttfamily\raggedright\arraybackslash}p{2.7cm} c c >{\raggedright\arraybackslash}X}
+    \toprule
+    \normalfont\textbf{Tópico} & \textbf{Publicador} & \textbf{Assinante(s)} & \normalfont\textbf{Payload} & \textbf{QoS} & \textbf{Ret.} & \textbf{Finalidade} \\
+    \midrule
+    .../batsignal & Node A e HA & Node B, Node A, HA & BAT\_SIGNAL\_ON / OFF & 1 & Sim & Controle bidirecional e restauração de estado \\
+    .../bat\_button/event & Node A & HA (Aut. 2A) & BAT\_SIGNAL\_ON / OFF & 1 & Não & Distingue clique físico de comando virtual \\
+    .../bat\_button/availability & Node A / LWT & HA (\texttt{binary\_sensor}) & ONLINE / OFFLINE & 1 & Sim & Saúde do Node A (\texttt{keepalive=15s}) \\
+    .../bat\_signal/availability & Node B / LWT & HA (\texttt{binary\_sensor}) & ONLINE / OFFLINE & 1 & Sim & Saúde do Node B (\texttt{keepalive=15s}) \\
+    .../bat\_button/telemetry & Node A (30 s) & HA (\texttt{sensor}) & JSON \texttt{uptime\_s} & 1 & Não & Prova de atividade contínua do Node A \\
+    .../bat\_signal/telemetry & Node B (30 s) & HA (\texttt{sensor}) & JSON \texttt{uptime\_s} & 1 & Não & Prova de atividade contínua do Node B \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Fluxo Bidirecional e Desligamento Automático}
+
+A Figura~\ref{fig:sequencia} detalha a troca de mensagens durante um acionamento físico seguido da atuação da Automação 1 (desligamento de segurança após 30 segundos). A assinatura do tópico \texttt{batsignal} pelo próprio Node A garante que a variável local \texttt{signal\_on} seja atualizada para \texttt{false}, impedindo inversões no próximo pressionar do botão.
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    participant/.style={draw=gothamBlue, thick, rounded corners=4pt, fill=gothamBg, minimum width=2.8cm, minimum height=0.85cm, align=center, font=\small\bfseries},
+    msg/.style={-{Stealth[length=2.5mm]}, thick, color=gothamDark},
+    note/.style={draw=gothamGold, rounded corners=3pt, fill=yellow!10, font=\scriptsize\bfseries, inner sep=4pt}
+  ]
+    \node[participant] (A) at (0,0) {Node A\\(Bat-Button)};
+    \node[participant] (B) at (4.5,0) {Mosquitto\\(Broker)};
+    \node[participant] (H) at (9.0,0) {Home Assistant\\(Automação + DB)};
+    \node[participant] (L) at (13.5,0) {Node B\\(Bat-Sinal)};
+
+    % Lifelines
+    \foreach \x in {0, 4.5, 9.0, 13.5} {
+      \draw[dashed, color=codeGray] (\x,-0.45) -- (\x,-8.8);
+    }
+
+    \node[note] at (6.75,-1.05) {Fase 1: Acionamento Físico pelo Comissário Gordon (GPIO 32)};
+    \draw[msg] (0,-1.85) -- node[above, font=\scriptsize\ttfamily] {PUB batsignal = BAT\_SIGNAL\_ON (r=1)} (4.5,-1.85);
+    \draw[msg] (0,-2.55) -- node[above, font=\scriptsize\ttfamily] {PUB bat\_button/event = BAT\_SIGNAL\_ON} (4.5,-2.55);
+    \draw[msg] (4.5,-3.2) -- node[above, font=\scriptsize\ttfamily] {Entrega BAT\_SIGNAL\_ON $\rightarrow$ Liga GPIO 2} (13.5,-3.2);
+    \draw[msg] (4.5,-3.85) -- node[above, font=\scriptsize\ttfamily] {Atualiza light.bat\_sinal + Grava SQLite} (9.0,-3.85);
+    \draw[msg] (4.5,-4.5) -- node[above, font=\scriptsize\ttfamily] {Dispara Automação 2A (Alerta Físico)} (9.0,-4.5);
+
+    \node[note] at (6.75,-5.2) {Fase 2: Segurança / Economia --- Após 30 s Contínuos Ligado};
+    \draw[msg, color=gothamBlue] (9.0,-6.05) -- node[above, font=\scriptsize\ttfamily] {PUB batsignal = BAT\_SIGNAL\_OFF (r=1)} (4.5,-6.05);
+    \draw[msg, color=gothamBlue] (4.5,-6.75) -- node[above, font=\scriptsize\ttfamily] {Entrega BAT\_SIGNAL\_OFF $\rightarrow$ Apaga GPIO 2} (13.5,-6.75);
+    \draw[msg, color=gothamBlue] (4.5,-7.45) -- node[above, font=\scriptsize\ttfamily] {Sincroniza signal\_on = false} (0,-7.45);
+    \draw[msg, color=warnOrange] (9.0,-8.05) -- ++(1.1,0) |- node[below, pos=0.75, font=\scriptsize, yshift=-2pt] {Notificação Persistente (Auto-Off)} (9.0,-8.45);
+  \end{tikzpicture}
+  }
+  \caption{Diagrama de sequência do acionamento físico bidirecional e da regra Auto-Off de 30 s.}
+  \label{fig:sequencia}
+\end{figure}
+
+\subsection{Ciclo de Vida LWT e Heartbeat}
+
+Ao conectar ao broker com \texttt{keepalive = 15 s}, cada ESP32 registra seu testamento (\textit{Last Will and Testament}) no tópico \texttt{availability} com payload \texttt{OFFLINE} e \texttt{retain = 1}, publicando imediatamente \texttt{ONLINE} logo após o evento \texttt{MQTT\_EVENT\_CONNECTED}. Conforme a especificação MQTT, em caso de queda abrupta de energia ou perda de Wi-Fi sem envio de pacote \texttt{DISCONNECT}, o Mosquitto aguarda $1{,}5 \times \texttt{keepalive}$ ($\approx 22{,}5\mathrm{~s}$) pela ausência de \texttt{PINGREQ} e então publica automaticamente o testamento \texttt{OFFLINE}, disparando a Automação 2B no Home Assistant (Figura~\ref{fig:lwt}).
+
+\begin{figure}[H]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    state/.style={draw=gothamBlue, thick, rounded corners=5pt, fill=gothamBg, minimum width=3.1cm, minimum height=1.2cm, align=center, font=\scriptsize},
+    alert/.style={draw=warnOrange, very thick, rounded corners=5pt, fill=orange!10, minimum width=3.2cm, minimum height=1.2cm, align=center, font=\scriptsize},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, color=gothamDark}
+  ]
+    \node[state] (s1) {\textbf{1. Sessão Iniciada}\\Registra LWT: \texttt{OFFLINE}\\Publica \texttt{ONLINE (r=1)}};
+    \node[state, right=1.1cm of s1] (s2) {\textbf{2. Operação Normal}\\\texttt{PINGREQ} a cada 15 s\\Telemetria JSON a cada 30 s};
+    \node[alert, right=1.1cm of s2] (s3) {\textbf{3. Queda Abrupta}\\USB desconectado ou Wi-Fi cai\\Timeout broker ($\approx 22{,}5\mathrm{~s}$)};
+    \node[alert, right=1.1cm of s3] (s4) {\textbf{4. Ação do Broker + HA}\\Broker publica LWT \texttt{OFFLINE}\\Automação 2B cria alerta};
+
+    \draw[arrow] (s1) -- (s2);
+    \draw[arrow] (s2) -- (s3);
+    \draw[arrow] (s3) -- (s4);
+    \draw[arrow, dashed, color=okGreen] (s4.south) -- ++(0,-0.6) -| node[below, pos=0.25, font=\scriptsize\color{okGreen}] {Reconexão automática ao restaurar energia/Wi-Fi ($\rightarrow$ \texttt{ONLINE})} (s1.south);
+  \end{tikzpicture}
+  }
+  \caption{Ciclo de monitoramento de saúde via MQTT LWT e telemetria periódica.}
+  \label{fig:lwt}
+\end{figure}
+
+% ==============================================================================
+% 4. IMPLEMENTAÇÃO DOS NÓS EMBARCADOS (ESP-IDF v6.1.1)
+% ==============================================================================
+\section{Implementação dos Nós Embarcados (ESP-IDF v6.1.1)}
+
+Ambos os firmwares foram desenvolvidos em linguagem C sobre o framework \textbf{ESP-IDF v6.1.1} utilizando a biblioteca oficial \texttt{esp-mqtt}. Para facilitar a reconfiguração na bancada sem edição direta de código-fonte, o endereço do broker foi exposto no \texttt{idf.py menuconfig} por meio da diretiva \texttt{CONFIG\_BROKER\_URL} em \texttt{Kconfig.projbuild}.
+
+\subsection{Node A --- Bat-Button (\texttt{ESP32}, \texttt{GPIO 32})}
+
+O Node A opera em um módulo \textbf{ESP32} clássico conectado a um push-button físico no pino \texttt{GPIO 32} (configurado com \textit{pull-down} interno e interrupção em borda de subida). As principais garantias implementadas no firmware são:
+
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Debounce robusto em quatro estágios:} após a interrupção de borda de subida, a tarefa aguarda \texttt{BUTTON\_SETTLE\_MS} (20~ms) e confirma nível lógico alto (\texttt{1}), aplica janela mínima de \texttt{BUTTON\_DEBOUNCE\_US} (250~ms) via \texttt{esp\_timer\_get\_time()}, aguarda a soltura completa do botão físico e realiza um \textit{release debounce} de 30~ms com limpeza da fila (\texttt{xQueueReset}) para eliminar completamente múltiplos disparos por repique mecânico.
+  \item \textbf{Persistência e evento dedicado:} publica o novo estado em \texttt{gotham/dpgc/vinicius/batsignal} com \texttt{QoS 1} e \texttt{retain = 1} e dispara um pulso não retido em \texttt{bat\_button/event} para a Automação 2A.
+  \item \textbf{Sincronia bidirecional:} assina \texttt{batsignal} para manter \texttt{signal\_on} coerente com comandos virtuais do Home Assistant e com o Auto-Off de 30~s.
+\end{itemize}
+
+\begin{lstlisting}[language=C,caption={Arquivo \texttt{bat-button/main/app\_main.c} --- Inicialização de rede do Node A.}]
+#include "esp_event.h"
+#include "esp_netif.h"
+#include "mqtt_publisher.h"
+#include "nvs_flash.h"
+#include "protocol_examples_common.h"
+
+/**
+ * @brief Ponto de entrada do Node A.
+ *
+ * Inicializa a rede e inicia o publicador MQTT do botão.
+ */
+void app_main(void)
+{
+    ESP_ERROR_CHECK(nvs_flash_init());
+    ESP_ERROR_CHECK(esp_netif_init());
+    ESP_ERROR_CHECK(esp_event_loop_create_default());
+    ESP_ERROR_CHECK(example_connect());
+
+    mqtt_publisher_start();
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=C,caption={Arquivo \texttt{bat-button/main/Kconfig.projbuild} --- Parametrização do broker via menuconfig.}]
+menu "Example Configuration"
+
+    config BROKER_URL
+        string "Broker URL"
+        default "mqtt://10.210.205.110:1883"
+        help
+            URL do broker MQTT Mosquitto rodando via Docker no notebook.
+
+    config BROKER_URL_FROM_STDIN
+        bool
+        default y if BROKER_URL = "FROM_STDIN"
+
+endmenu
+\end{lstlisting}
+
+\begin{lstlisting}[language=C,caption={Código-fonte completo comentado de \texttt{bat-button/main/mqtt\_publisher.c}.}]
+#include <stdio.h>
+#include <string.h>
+
+#include "driver/gpio.h"
+#include "esp_event.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "mqtt_client.h"
+#include "sdkconfig.h"
+
+#include "mqtt_publisher.h"
+
+static const char *TAG = "PUBLISHER";
+static esp_mqtt_client_handle_t client;
+static QueueHandle_t button_queue;
+
+#define BUTTON_GPIO GPIO_NUM_32
+
+#ifdef CONFIG_BROKER_URL
+#define BROKER_URI CONFIG_BROKER_URL
+#else
+#define BROKER_URI "mqtt://10.210.205.110:1883"
+#endif
+
+#define MQTT_TOPIC "gotham/dpgc/vinicius/batsignal"
+#define EVENT_TOPIC "gotham/dpgc/vinicius/bat_button/event"
+#define AVAILABILITY_TOPIC "gotham/dpgc/vinicius/bat_button/availability"
+#define TELEMETRY_TOPIC "gotham/dpgc/vinicius/bat_button/telemetry"
+
+#define KEEP_ALIVE_INTERVAL_MS 30000
+#define MQTT_KEEPALIVE_S 15
+#define BUTTON_DEBOUNCE_US 250000
+#define BUTTON_SETTLE_MS 20
+#define BUTTON_RELEASE_DEBOUNCE_MS 30
+
+static bool mqtt_connected;
+static volatile bool signal_on = false;
+
+static void keep_alive_task(void *pvParameters)
+{
+    char payload[96];
+
+    while (true) {
+        vTaskDelay(pdMS_TO_TICKS(KEEP_ALIVE_INTERVAL_MS));
+
+        if (!mqtt_connected) {
+            continue;
+        }
+
+        int uptime_s = (int)(esp_timer_get_time() / 1000000);
+        int payload_len = snprintf(payload, sizeof(payload),
+                                   "{\"device\":\"bat_button\",\"status\":\"ONLINE\",\"uptime_s\":%d}",
+                                   uptime_s);
+        /* Publica telemetria periódica no tópico dedicado do Node A (QoS 1, sem retenção). */
+        esp_mqtt_client_publish(client, TELEMETRY_TOPIC, payload, payload_len, 1, 0);
+        ESP_LOGI(TAG, "Telemetria publicada: %s", payload);
+    }
+}
+
+static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
+                               int32_t event_id, void *event_data)
+{
+    esp_mqtt_event_handle_t event = event_data;
+
+    switch ((esp_mqtt_event_id_t)event_id) {
+    case MQTT_EVENT_CONNECTED:
+        mqtt_connected = true;
+        ESP_LOGI(TAG, "Conectado ao broker: %s", BROKER_URI);
+        /* Anuncia disponibilidade ONLINE com retain=1 para o Home Assistant. */
+        esp_mqtt_client_publish(client, AVAILABILITY_TOPIC, "ONLINE", 0, 1, 1);
+        /* Assina o tópico principal para sincronizar o estado com comandos do Home Assistant. */
+        esp_mqtt_client_subscribe(client, MQTT_TOPIC, 1);
+        break;
+    case MQTT_EVENT_DISCONNECTED:
+        mqtt_connected = false;
+        ESP_LOGW(TAG, "Desconectado do broker");
+        break;
+    case MQTT_EVENT_DATA:
+        if (event->topic_len != (int)strlen(MQTT_TOPIC) ||
+            strncmp(event->topic, MQTT_TOPIC, event->topic_len) != 0) {
+            break;
+        }
+        if ((event->data_len == (int)strlen("BAT_SIGNAL_ON") &&
+             strncmp(event->data, "BAT_SIGNAL_ON", event->data_len) == 0) ||
+            (event->data_len == 1 && event->data[0] == '1')) {
+            signal_on = true;
+            ESP_LOGI(TAG, "Estado sincronizado: BAT_SIGNAL_ON");
+        } else if ((event->data_len == (int)strlen("BAT_SIGNAL_OFF") &&
+                    strncmp(event->data, "BAT_SIGNAL_OFF", event->data_len) == 0) ||
+                   (event->data_len == 1 && event->data[0] == '0')) {
+            signal_on = false;
+            ESP_LOGI(TAG, "Estado sincronizado: BAT_SIGNAL_OFF");
+        }
+        break;
+    case MQTT_EVENT_ERROR:
+        ESP_LOGE(TAG, "Erro no transporte MQTT");
+        break;
+    default:
+        break;
+    }
+}
+
+static void IRAM_ATTR button_isr_handler(void *arg)
+{
+    int button_level = gpio_get_level(BUTTON_GPIO);
+    BaseType_t higher_priority_task_woken = pdFALSE;
+    xQueueSendFromISR(button_queue, &button_level, &higher_priority_task_woken);
+    if (higher_priority_task_woken) {
+        portYIELD_FROM_ISR();
+    }
+}
+
+static void button_publish_task(void *pvParameters)
+{
+    int button_event;
+    int64_t last_press_us = 0;
+
+    while (xQueueReceive(button_queue, &button_event, portMAX_DELAY)) {
+        vTaskDelay(pdMS_TO_TICKS(BUTTON_SETTLE_MS));
+        if (gpio_get_level(BUTTON_GPIO) != 1) {
+            xQueueReset(button_queue);
+            continue;
+        }
+
+        int64_t now_us = esp_timer_get_time();
+        if ((now_us - last_press_us) < BUTTON_DEBOUNCE_US) {
+            xQueueReset(button_queue);
+            continue;
+        }
+        last_press_us = now_us;
+
+        if (!mqtt_connected) {
+            ESP_LOGW(TAG, "Mensagem descartada: cliente MQTT desconectado");
+        } else {
+            signal_on = !signal_on;
+            const char *payload = signal_on ? "BAT_SIGNAL_ON" : "BAT_SIGNAL_OFF";
+
+            /* Publica o novo estado do Bat-Sinal com QoS 1 e retain=1 para persistência. */
+            int message_id = esp_mqtt_client_publish(client, MQTT_TOPIC, payload, 0, 1, 1);
+            if (message_id < 0) {
+                ESP_LOGE(TAG, "Falha ao publicar estado: %s", payload);
+            } else {
+                /* Publica evento dedicado de acionamento físico (retain=0). */
+                esp_mqtt_client_publish(client, EVENT_TOPIC, payload, 0, 1, 0);
+                ESP_LOGI(TAG, "Acionamento físico publicado (retain=1): %s", payload);
+            }
+        }
+
+        /* Aguarda o botão ser solto para evitar múltiplos disparos no repique. */
+        while (gpio_get_level(BUTTON_GPIO) == 1) {
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
+        vTaskDelay(pdMS_TO_TICKS(BUTTON_RELEASE_DEBOUNCE_MS));
+        xQueueReset(button_queue);
+    }
+}
+
+void mqtt_publisher_start(void)
+{
+    esp_mqtt_client_config_t mqtt_cfg = {
+        .broker.address.uri = BROKER_URI,
+        .session.keepalive = MQTT_KEEPALIVE_S,
+        .session.last_will = {
+            .topic = AVAILABILITY_TOPIC,
+            .msg = "OFFLINE",
+            .msg_len = sizeof("OFFLINE") - 1,
+            .qos = 1,
+            .retain = 1,
+        },
+    };
+
+    client = esp_mqtt_client_init(&mqtt_cfg);
+    esp_mqtt_client_register_event(client, ESP_EVENT_ANY_ID, mqtt_event_handler, NULL);
+    esp_mqtt_client_start(client);
+    xTaskCreate(keep_alive_task, "keep_alive_task", 4096, NULL, 5, NULL);
+
+    gpio_config_t button_config = {
+        .pin_bit_mask = 1ULL << BUTTON_GPIO,
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_ENABLE,
+        .intr_type = GPIO_INTR_POSEDGE,
+    };
+    ESP_ERROR_CHECK(gpio_config(&button_config));
+    button_queue = xQueueCreate(10, sizeof(int));
+    ESP_ERROR_CHECK(gpio_install_isr_service(0));
+    ESP_ERROR_CHECK(gpio_isr_handler_add(BUTTON_GPIO, button_isr_handler, NULL));
+    xTaskCreate(button_publish_task, "button_publish_task", 4096, NULL, 5, NULL);
+}
+\end{lstlisting}
+
+\subsection{Node B --- Bat-Sinal (\texttt{ESP32-S3}, \texttt{GPIO 2})}
+
+O Node B executa em uma placa \textbf{ESP32-S3} dedicada ao acionamento do atuador luminoso em \texttt{GPIO 2}. No boot, o pino é inicializado em nível baixo até receber o estado retido mais recente do broker Mosquitto. Também registra LWT simétrico e envia telemetria de uptime a cada 30 segundos.
+
+\begin{lstlisting}[language=C,caption={Arquivo \texttt{bat-signal/main/app\_main.c} --- Inicialização de rede do Node B.}]
+#include "esp_event.h"
+#include "esp_netif.h"
+#include "mqtt_subscriber.h"
+#include "nvs_flash.h"
+#include "protocol_examples_common.h"
+
+/**
+ * @brief Ponto de entrada do Node B.
+ *
+ * Inicializa a rede e inicia o assinante MQTT que controla o Bat-Sinal.
+ */
+void app_main(void)
+{
+    ESP_ERROR_CHECK(nvs_flash_init());
+    ESP_ERROR_CHECK(esp_netif_init());
+    ESP_ERROR_CHECK(esp_event_loop_create_default());
+    ESP_ERROR_CHECK(example_connect());
+
+    mqtt_subscriber_start();
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=C,caption={Código-fonte completo comentado de \texttt{bat-signal/main/mqtt\_subscriber.c}.}]
+#include <stdio.h>
+#include <string.h>
+
+#include "driver/gpio.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "mqtt_client.h"
+#include "sdkconfig.h"
+
+#include "mqtt_subscriber.h"
+
+#define LED_GPIO GPIO_NUM_2
+
+#ifdef CONFIG_BROKER_URL
+#define BROKER_URI CONFIG_BROKER_URL
+#else
+#define BROKER_URI "mqtt://10.210.205.110:1883"
+#endif
+
+#define MQTT_TOPIC "gotham/dpgc/vinicius/batsignal"
+#define AVAILABILITY_TOPIC "gotham/dpgc/vinicius/bat_signal/availability"
+#define TELEMETRY_TOPIC "gotham/dpgc/vinicius/bat_signal/telemetry"
+
+#define KEEP_ALIVE_INTERVAL_MS 30000
+#define MQTT_KEEPALIVE_S 15
+
+static const char *TAG = "SUBSCRIBER";
+static esp_mqtt_client_handle_t client;
+static bool mqtt_connected;
+
+static void keep_alive_task(void *pvParameters)
+{
+    char payload[96];
+
+    while (true) {
+        vTaskDelay(pdMS_TO_TICKS(KEEP_ALIVE_INTERVAL_MS));
+
+        if (!mqtt_connected) {
+            continue;
+        }
+
+        int uptime_s = (int)(esp_timer_get_time() / 1000000);
+        int payload_len = snprintf(payload, sizeof(payload),
+                                   "{\"device\":\"bat_signal\",\"status\":\"ONLINE\",\"uptime_s\":%d}",
+                                   uptime_s);
+        /* Publica telemetria periódica no tópico dedicado do Node B (QoS 1, sem retenção). */
+        esp_mqtt_client_publish(client, TELEMETRY_TOPIC, payload, payload_len, 1, 0);
+        ESP_LOGI(TAG, "Telemetria publicada: %s", payload);
+    }
+}
+
+static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
+                               int32_t event_id, void *event_data)
+{
+    esp_mqtt_event_handle_t event = event_data;
+    esp_mqtt_client_handle_t mqtt_client = event->client;
+
+    switch ((esp_mqtt_event_id_t)event_id) {
+    case MQTT_EVENT_CONNECTED:
+        mqtt_connected = true;
+        ESP_LOGI(TAG, "Conectado ao broker: %s", BROKER_URI);
+        /* Anuncia disponibilidade ONLINE com retain=1 para o Home Assistant. */
+        esp_mqtt_client_publish(mqtt_client, AVAILABILITY_TOPIC, "ONLINE", 0, 1, 1);
+        /* Assina os comandos de controle do Bat-Sinal com QoS 1. */
+        esp_mqtt_client_subscribe(mqtt_client, MQTT_TOPIC, 1);
+        break;
+    case MQTT_EVENT_DISCONNECTED:
+        mqtt_connected = false;
+        ESP_LOGW(TAG, "Desconectado do broker");
+        break;
+    case MQTT_EVENT_DATA:
+        if (event->topic_len != (int)strlen(MQTT_TOPIC) ||
+            strncmp(event->topic, MQTT_TOPIC, event->topic_len) != 0) {
+            break;
+        }
+        ESP_LOGI(TAG, "TOPIC=%.*s DATA=%.*s",
+                 event->topic_len, event->topic,
+                 event->data_len, event->data);
+        if ((event->data_len == (int)strlen("BAT_SIGNAL_ON") &&
+             strncmp(event->data, "BAT_SIGNAL_ON", event->data_len) == 0) ||
+            (event->data_len == 1 && event->data[0] == '1')) {
+            gpio_set_level(LED_GPIO, 1);
+            ESP_LOGI(TAG, "[ALERTA] Bat-Sinal Ativado! O Cavaleiro das Trevas foi convocado.");
+        } else if ((event->data_len == (int)strlen("BAT_SIGNAL_OFF") &&
+                    strncmp(event->data, "BAT_SIGNAL_OFF", event->data_len) == 0) ||
+                   (event->data_len == 1 && event->data[0] == '0')) {
+            gpio_set_level(LED_GPIO, 0);
+            ESP_LOGI(TAG, "[INFO] Bat-Sinal Desativado.");
+        }
+        break;
+    case MQTT_EVENT_ERROR:
+        ESP_LOGE(TAG, "Erro no transporte MQTT");
+        break;
+    default:
+        break;
+    }
+}
+
+void mqtt_subscriber_start(void)
+{
+    gpio_reset_pin(LED_GPIO);
+    gpio_set_direction(LED_GPIO, GPIO_MODE_OUTPUT);
+    gpio_set_level(LED_GPIO, 0);
+
+    esp_mqtt_client_config_t mqtt_cfg = {
+        .broker.address.uri = BROKER_URI,
+        .session.keepalive = MQTT_KEEPALIVE_S,
+        .session.last_will = {
+            .topic = AVAILABILITY_TOPIC,
+            .msg = "OFFLINE",
+            .msg_len = sizeof("OFFLINE") - 1,
+            .qos = 1,
+            .retain = 1,
+        },
+    };
+
+    client = esp_mqtt_client_init(&mqtt_cfg);
+    esp_mqtt_client_register_event(client, ESP_EVENT_ANY_ID, mqtt_event_handler, NULL);
+    esp_mqtt_client_start(client);
+    xTaskCreate(keep_alive_task, "keep_alive_task", 4096, NULL, 5, NULL);
+}
+\end{lstlisting}
+
+% ==============================================================================
+% 5. HOME ASSISTANT, DASHBOARD E AUTOMAÇÕES
+% ==============================================================================
+\section{Plataforma Home Assistant, Dashboard Tático e Automações}
+
+\subsection{Entidades MQTT e Persistência SQLite (\texttt{configuration.yaml})}
+
+O Bat-Sinal foi modelado no domínio \texttt{light} (\texttt{light.bat\_sinal}), pois além de representar semanticamente o refletor luminoso da DPGC, o Home Assistant aplica transição automática de cor do ícone \texttt{mdi:bat} para amarelo/dourado quando ativo. O componente \texttt{recorder} persiste automaticamente as transições de estado no banco SQLite nativo (\texttt{home-assistant\_v2.db}) com retenção de 7 dias.
+
+\begin{lstlisting}[language=yaml,caption={Configuração integral em \texttt{docker/homeassistant/config/configuration.yaml}.}]
+# Central de Comando de Gotham (DPGC) - Home Assistant Core
+default_config:
+
+homeassistant:
+  name: Central de Comando de Gotham (DPGC)
+  time_zone: America/Sao_Paulo
+  unit_system: metric
+
+# Banco de dados nativo SQLite para histórico de acionamentos (24h+)
+recorder:
+  purge_keep_days: 7
+  commit_interval: 5
+
+# Automações versionadas em arquivo dedicado
+automation: !include automations.yaml
+
+# Dashboard tático da Batcaverna em modo YAML
+lovelace:
+  mode: storage
+  dashboards:
+    lovelace-batcaverna:
+      mode: yaml
+      title: Batcaverna
+      icon: mdi:bat
+      show_in_sidebar: true
+      filename: dashboards/batcaverna.yaml
+
+# Entidades MQTT integradas aos nós ESP32 (Node A e Node B)
+mqtt:
+  light:
+    - name: "Bat-Sinal"
+      unique_id: "gotham_dpgc_bat_sinal"
+      icon: "mdi:bat"
+      command_topic: "gotham/dpgc/vinicius/batsignal"
+      state_topic: "gotham/dpgc/vinicius/batsignal"
+      payload_on: "BAT_SIGNAL_ON"
+      payload_off: "BAT_SIGNAL_OFF"
+      qos: 1
+      retain: true
+      optimistic: false
+
+  binary_sensor:
+    - name: "Node A - Bat-Button"
+      unique_id: "gotham_dpgc_node_a_status"
+      state_topic: "gotham/dpgc/vinicius/bat_button/availability"
+      payload_on: "ONLINE"
+      payload_off: "OFFLINE"
+      device_class: connectivity
+      qos: 1
+
+    - name: "Node B - Bat-Sinal"
+      unique_id: "gotham_dpgc_node_b_status"
+      state_topic: "gotham/dpgc/vinicius/bat_signal/availability"
+      payload_on: "ONLINE"
+      payload_off: "OFFLINE"
+      device_class: connectivity
+      qos: 1
+
+  sensor:
+    - name: "Node A - Uptime"
+      unique_id: "gotham_dpgc_node_a_uptime"
+      state_topic: "gotham/dpgc/vinicius/bat_button/telemetry"
+      value_template: "{{ value_json.uptime_s }}"
+      unit_of_measurement: "s"
+      state_class: total_increasing
+      icon: "mdi:timer-outline"
+      availability_topic: "gotham/dpgc/vinicius/bat_button/availability"
+      payload_available: "ONLINE"
+      payload_not_available: "OFFLINE"
+      qos: 1
+
+    - name: "Node B - Uptime"
+      unique_id: "gotham_dpgc_node_b_uptime"
+      state_topic: "gotham/dpgc/vinicius/bat_signal/telemetry"
+      value_template: "{{ value_json.uptime_s }}"
+      unit_of_measurement: "s"
+      state_class: total_increasing
+      icon: "mdi:timer-outline"
+      availability_topic: "gotham/dpgc/vinicius/bat_signal/availability"
+      payload_available: "ONLINE"
+      payload_not_available: "OFFLINE"
+      qos: 1
+\end{lstlisting}
+
+\subsection{Painel de Comando da Batcaverna (\texttt{dashboards/batcaverna.yaml})}
+
+O painel tático (Figura~\ref{fig:dashboard}) reúne banner dinâmico em Jinja2, botão principal de acionamento, cartões de conectividade e uptime de ambos os nós, gráfico \texttt{history-graph} de 24 horas e linha do tempo (\texttt{logbook}). \textit{(Nota: nos trechos YAML abaixo os ícones Unicode originais da interface foram representados por marcadores ASCII para compatibilidade tipográfica.)}
+
+\begin{lstlisting}[language=yaml,caption={Dashboard Lovelace em \texttt{docker/homeassistant/config/dashboards/batcaverna.yaml}.}]
+title: Painel de Comando da Batcaverna
+views:
+  - title: Central DPGC
+    path: central-dpgc
+    icon: mdi:bat
+    cards:
+      - type: markdown
+        title: "[BAT-SINAL] Central de Comando de Gotham (DPGC)"
+        content: >-
+          {% if is_state('light.bat_sinal', 'on') %}
+          ### [ATIVO] STATUS: BAT-SINAL ATIVO NOS CÉUS DE GOTHAM
+          O refletor está ligado. O desligamento automático ocorrerá após 30 segundos.
+          {% else %}
+          ### [STANDBY] STATUS: BAT-SINAL EM STANDBY
+          Aguardando acionamento físico pelo Comissário Gordon (Node A) ou comando remoto.
+          {% endif %}
+
+      - type: button
+        name: Acionar / Desligar Bat-Sinal
+        entity: light.bat_sinal
+        icon: mdi:bat
+        show_name: true
+        show_icon: true
+        show_state: true
+        state_color: true
+        icon_height: 88px
+        tap_action:
+          action: toggle
+
+      - type: entities
+        title: Saúde e Conectividade dos Nós ESP32
+        state_color: true
+        show_header_toggle: false
+        entities:
+          - entity: binary_sensor.node_a_bat_button
+            name: Node A - Bat-Button (ESP32)
+            secondary_info: last-changed
+          - entity: sensor.node_a_uptime
+            name: Node A - Tempo Ativo (Uptime)
+          - type: divider
+          - entity: binary_sensor.node_b_bat_sinal
+            name: Node B - Bat-Sinal (ESP32)
+            secondary_info: last-changed
+          - entity: sensor.node_b_uptime
+            name: Node B - Tempo Ativo (Uptime)
+
+      - type: history-graph
+        title: Histórico de Acionamentos e Conectividade (Últimas 24h)
+        hours_to_show: 24
+        refresh_interval: 10
+        entities:
+          - entity: light.bat_sinal
+            name: Bat-Sinal
+          - entity: binary_sensor.node_a_bat_button
+            name: Node A (Botão)
+          - entity: binary_sensor.node_b_bat_sinal
+            name: Node B (LED)
+
+      - type: logbook
+        title: Registro de Eventos Recentes (24h)
+        hours_to_show: 24
+        entities:
+          - light.bat_sinal
+          - binary_sensor.node_a_bat_button
+          - binary_sensor.node_b_bat_sinal
+\end{lstlisting}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{imagens/dashboard.png}
+  \caption{Dashboard \textbf{Batcaverna} (\texttt{Central DPGC}) exibindo botão tático, saúde dos nós, gráfico de histórico 24h preenchido, Logbook de 30/11/2026 e 4 notificações acumuladas.}
+  \label{fig:dashboard}
+\end{figure}
+
+\subsection{Regras de Automação (\texttt{automations.yaml})}
+
+Foram configuradas três regras declarativas superando o mínimo exigido (Figura~\ref{fig:automations}): desligamento automático de segurança após 30~s (\texttt{gotham\_auto\_off\_bat\_sinal}), alerta crítico exclusivo para acionamento físico pelo botão do Comissário Gordon (\texttt{gotham\_alerta\_acionamento\_fisico}) e alerta crítico de nó offline via LWT (\texttt{gotham\_alerta\_no\_offline}), todas gerando notificações persistentes no painel e prontas para extensão ao Companion App.
+
+\begin{lstlisting}[language=yaml,caption={Regras de automação em \texttt{docker/homeassistant/config/automations.yaml}.}]
+# Automações da Central de Comando de Gotham (DPGC)
+
+- id: gotham_auto_off_bat_sinal
+  alias: "Segurança: Desligar Bat-Sinal após 30 segundos"
+  description: >-
+    Automação 1 (Segurança / Economia): Desliga automaticamente o refletor do Bat-Sinal
+    caso permaneça ligado por 30 segundos contínuos, evitando superaquecimento.
+  triggers:
+    - trigger: state
+      entity_id: light.bat_sinal
+      to: "on"
+      for:
+        hours: 0
+        minutes: 0
+        seconds: 30
+  conditions: []
+  actions:
+    - action: light.turn_off
+      target:
+        entity_id: light.bat_sinal
+    - action: persistent_notification.create
+      data:
+        title: "[AUTO-OFF] Bat-Sinal Desligado Automaticamente"
+        message: >-
+          O Bat-Sinal permaneceu ativo por 30 segundos e foi desligado automaticamente
+          às {{ now().strftime('%H:%M:%S') }} para proteção contra superaquecimento.
+        notification_id: gotham_bat_sinal_auto_off
+  mode: single
+
+- id: gotham_alerta_acionamento_fisico
+  alias: "Alerta Crítico: Bat-Sinal acionado pelo Comissário Gordon"
+  description: >-
+    Automação 2A (Alerta Crítico): Gera notificação persistente sempre que o Bat-Sinal
+    é ligado pelo botão físico do Node A (Comissário Gordon).
+  triggers:
+    - trigger: mqtt
+      topic: "gotham/dpgc/vinicius/bat_button/event"
+      payload: "BAT_SIGNAL_ON"
+  conditions: []
+  actions:
+    - action: persistent_notification.create
+      data:
+        title: "[ALERTA] ALERTA CRÍTICO DPGC - Bat-Sinal Acionado!"
+        message: >-
+          O Comissário Gordon acionou fisicamente o botão de emergência (Node A)
+          às {{ now().strftime('%H:%M:%S') }}. O Cavaleiro das Trevas foi convocado!
+        notification_id: gotham_alerta_acionamento_fisico
+  mode: single
+
+- id: gotham_alerta_no_offline
+  alias: "Alerta Crítico: Nó ESP32 Offline (LWT)"
+  description: >-
+    Automação 2B (Alerta Crítico): Gera notificação persistente se o Node A ou o Node B
+    perder conectividade com o broker MQTT.
+  triggers:
+    - trigger: state
+      entity_id:
+        - binary_sensor.node_a_bat_button
+        - binary_sensor.node_b_bat_sinal
+      to: "off"
+      for:
+        hours: 0
+        minutes: 0
+        seconds: 2
+  conditions: []
+  actions:
+    - action: persistent_notification.create
+      data:
+        title: "[AVISO] FALHA DE CONECTIVIDADE - Central de Gotham"
+        message: >-
+          O dispositivo {{ trigger.to_state.name }} ficou OFFLINE
+          às {{ now().strftime('%H:%M:%S') }}. Verifique alimentação e Wi-Fi na bancada.
+        notification_id: "gotham_offline_{{ trigger.entity_id }}"
+  mode: parallel
+  max: 4
+\end{lstlisting}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{imagens/automations.png}
+  \caption{Tela de Automações do Home Assistant mostrando as 3 regras ativas com histórico de disparos registrados e notificações persistentes geradas.}
+  \label{fig:automations}
+\end{figure}
+
+% ==============================================================================
+% 6. TESTES REALIZADOS E VALIDAÇÃO INTEGRADA
+% ==============================================================================
+\section{Testes Realizados e Validação Integrada}
+
+A validação foi conduzida primeiro em ambiente simulado (\texttt{mosquitto\_pub}/\texttt{mosquitto\_sub} e \texttt{check\_config}) e, em seguida, integralmente na bancada física com os dois nós embarcados conectados via Wi-Fi ao notebook executando o Docker Compose. Todos os sete casos de teste previstos (Tabela~\ref{tab:testes}) foram executados com sucesso. A Figura~\ref{fig:integrado} registra o funcionamento simultâneo entre o LED físico aceso na protoboard e a atualização em tempo real no dashboard.
+
+\begin{table}[H]
+  \centering
+  \caption{Matriz de casos de teste executados na bancada e respectivos resultados.}
+  \label{tab:testes}
+  \scriptsize
+  \begin{tabularx}{\textwidth}{>{\bfseries}l >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\bfseries\color{okGreen}}l}
+    \toprule
+    ID & Caso de Teste & Procedimento Executado & Resultado Observado & Status \\
+    \midrule
+    CT-01 & Inicialização da stack Docker & \texttt{docker compose up -d} e integração MQTT (\texttt{mosquitto:1883}) & Contêineres saudáveis em \texttt{gotham-net}; dashboard em \texttt{localhost:8123} com entidades ativas & Aprovado \\
+    CT-02 & Acionamento físico $\rightarrow$ HA & Pressionar push-button no Node A (\texttt{GPIO 32}) & LED do Node B (\texttt{GPIO 2}) acendeu imediatamente; \texttt{light.bat\_sinal} mudou para \texttt{ON} (amarelo) e disparou Automação 2A & Aprovado \\
+    CT-03 & Comando virtual $\rightarrow$ Hardware & Acionar botão virtual \texttt{Acionar / Desligar} no Dashboard & LED no Node B alternou em tempo real; Node A sincronizou \texttt{signal\_on} sem inversão no clique seguinte & Aprovado \\
+    CT-04 & Automação 1 (Auto-Off 30 s) & Ligar o Bat-Sinal e aguardar 30 s sem intervenção & HA publicou \texttt{BAT\_SIGNAL\_OFF (retain=1)}, apagou LED no Node B e criou notificação persistente & Aprovado \\
+    CT-05 & Persistência (\texttt{retain=true}) & Manter estado retido no Mosquitto e reiniciar Home Assistant / Node B & Último estado real restaurado automaticamente via \texttt{mosquitto.db} após reconexão & Aprovado \\
+    CT-06 & Saúde LWT e Automação 2B & Desconectar alimentação USB do Node A / Node B & Após $\approx 22\mathrm{~s}$ de timeout, broker publicou \texttt{OFFLINE}, dashboard atualizou e Automação 2B alertou & Aprovado \\
+    CT-07 & Histórico 24h (SQLite) & Executar múltiplos ciclos ON/OFF e checar \texttt{history-graph} e \texttt{logbook} & Transições de Bat-Sinal e conectividade gravadas com horário local (\texttt{America/Sao\_Paulo}) & Aprovado \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.46\textwidth,height=0.45\textheight,keepaspectratio]{imagens/protoboard-tela.jpg}
+  \caption{Validação integrada na bancada: LED físico aceso na protoboard em sincronia com o ícone dourado \texttt{On} do Bat-Sinal e o aviso de Auto-Off em 30 s no monitor.}
+  \label{fig:integrado}
+\end{figure}
+
+% ==============================================================================
+% 7. ANÁLISE DE SEGURANÇA E LIMITAÇÕES
+% ==============================================================================
+\section{Análise de Segurança e Limitações}
+
+Embora a solução cumpra integralmente os requisitos funcionais da bancada acadêmica, uma avaliação técnica identifica pontos que requerem endurecimento (\textit{hardening}) antes de qualquer implantação em produção:
+
+\begin{enumerate}[leftmargin=1.4em]
+  \item \textbf{Autenticação e Criptografia no MQTT Local:} o Mosquitto opera com \texttt{allow\_anonymous true} sobre TCP em texto claro (porta \texttt{1883}). Qualquer dispositivo na mesma sub-rede Wi-Fi poderia publicar comandos não autorizados em \texttt{batsignal} ou forjar disponibilidade. \textit{Mitigação:} habilitar autenticação por usuário/senha (\texttt{password\_file} via \texttt{mosquitto\_passwd}), aplicar ACLs por tópico e migrar para \textbf{MQTTS sobre TLS 1.2/1.3 (porta \texttt{8883})} com validação de certificado CA no \texttt{esp-mqtt}.
+  \item \textbf{Exposição HTTP na Interface Web:} o Home Assistant responde via HTTP sem TLS na porta \texttt{8123}. \textit{Mitigação:} publicar a interface atrás de proxy reverso (Nginx, Caddy ou Traefik) com HTTPS.
+  \item \textbf{Ponto Único de Falha (SPoF) e IP Dinâmico:} concentrar os contêineres no notebook simplifica a demonstração, porém a hibernação da máquina ou mudança de IP via DHCP interrompe o sistema. \textit{Mitigação:} reservar IP estático no roteador ou utilizar servidor dedicado 24/7 com nobreak (UPS).
+  \item \textbf{Latência de Detecção do LWT:} com \texttt{keepalive = 15 s}, desconexões abruptas são detectadas em até $\approx 22{,}5\mathrm{~s}$. Reduzir demasiadamente esse parâmetro aumentaria o tráfego de controle e o risco de falsos positivos em redes Wi-Fi ruidosas.
+  \item \textbf{Ausência de Realimentação Física no Atuador:} o tópico compartilhado reflete o comando emitido. Caso o LED/relé falhe fisicamente mantendo o Node B conectado, o dashboard continuará exibindo estado ativo. Em aplicações críticas, recomenda-se leitura auxiliar por fotoresistor (LDR) ou sensor de corrente.
+\end{enumerate}
+
+% ==============================================================================
+% 8. CONCLUSÃO
+% ==============================================================================
+\section{Conclusão}
+
+A migração da Central de Comando de Gotham para uma plataforma containerizada com \textbf{Docker (Eclipse Mosquitto + Home Assistant Core)} consolidou ganhos significativos de confiabilidade, manutenibilidade e observabilidade frente à arquitetura distribuída anterior. Com evoluções pontuais nos firmwares em C (\textbf{ESP-IDF v6.1.1}) — incluindo debounce robusto em \texttt{GPIO 32}, sincronização bidirecional, LWT, telemetria JSON de uptime e configuração parametrizada de broker — o sistema entregou controle em tempo real entre \textbf{Node A (ESP32)} e \textbf{Node B (ESP32-S3)}, retenção de estado após reinícios, histórico nativo em SQLite para 24 horas, dashboard tático Lovelace e três regras de automação testadas e aprovadas integralmente na bancada.
+
+\end{document}
