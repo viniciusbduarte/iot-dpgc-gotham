@@ -5,7 +5,7 @@
 **Projeto:** Migração e Evolução do Sistema de Controle do Bat-Sinal (DPGC) para Home Assistant em Docker  
 **Aluno:** Vinicius Batista Duarte — **Matrícula:** `202411250040`  
 **Data da Entrega / Apresentação:** 01/12/2026  
-**Repositório GitHub:** `https://github.com/viniciusbduarte/iot-dpgc-gotham` (branch `main`; versão anterior do Projeto 3 arquivada na branch `projeto-3-gateway`)  
+**Repositório GitHub:** `https://github.com/viniciusbduarte/iot-dpgc-gotham` (branch `projeto-4-home-assistant`; versão anterior do Projeto 3 arquivada na branch `projeto-3-gateway`)  
 **Versão em PDF (LaTeX):** [`relatorio-tecnico.pdf`](relatorio-tecnico.pdf) | **Fonte LaTeX:** [`relatorio-tecnico.tex`](relatorio-tecnico.tex)
 
 ---
@@ -52,7 +52,7 @@ flowchart LR
 
 ### 2.2 Comparativo: Arquitetura Anterior vs. Nova Arquitetura
 
-| Dimensão | Projeto 3 (Branch `projeto-3-gateway`) | Projeto Final (Branch `main`) |
+| Dimensão | Projeto 3 (Branch `projeto-3-gateway`) | Projeto Final (Branch `projeto-4-home-assistant`) |
 |---|---|---|
 | **Infraestrutura Central** | Raspberry Pi físico + serviços `systemd` | Contêineres Docker (`docker-compose.yml`) no notebook |
 | **Broker MQTT** | Mosquitto instalado via `apt` | Contêiner `eclipse-mosquitto:2` com persistência em volume |

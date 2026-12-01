@@ -4,7 +4,7 @@
 
 Sistema IoT completo que integra nós embarcados (**ESP32** e **ESP32-S3** em C com **ESP-IDF v6.1.1**), mensageria **MQTT** (**Eclipse Mosquitto**) e a plataforma profissional de automação **Home Assistant Core** executada em contêineres **Docker** no computador do grupo, oferecendo controle bidirecional do Bat-Sinal, persistência de estado (`retain`), monitoramento de saúde em tempo real (**LWT** + **Heartbeat**), histórico de 24 horas (SQLite nativo), dashboard tático Lovelace e regras automáticas de segurança e alerta crítico.
 
-> **Histórico de Branches:** A versão anterior do Projeto 3 (com Raspberry Pi, `gateway/`, InfluxDB e Adafruit IO) foi preservada integralmente na branch [`projeto-3-gateway`](../../tree/projeto-3-gateway). Esta branch `main` representa a evolução para o Projeto Final com **Docker + Home Assistant**.
+> **Histórico de Branches:** A versão anterior do Projeto 3 (com Raspberry Pi, `gateway/`, InfluxDB e Adafruit IO) foi preservada integralmente na branch [`projeto-3-gateway`](../../tree/projeto-3-gateway). Esta branch `projeto-4-home-assistant` representa a evolução para o Projeto Final com **Docker + Home Assistant**.
 
 ---
 
