@@ -11,7 +11,9 @@
 #include "mqtt_subscriber.h"
 
 #define LED_GPIO GPIO_NUM_2
-#define STATUS_TOPIC "gotham/dpgc/status"
+#define MQTT_BROKER_URI "mqtt://192.168.1.110:1883"
+#define MQTT_TOPIC "gotham/dpgc/vinicius/batsignal"
+#define STATUS_TOPIC "gotham/dpgc/vinicius/status"
 #define KEEP_ALIVE_INTERVAL_MS 30000
 
 static const char *TAG = "SUBSCRIBER";
@@ -50,7 +52,7 @@ static void keep_alive_task(void *pvParameters)
 /**
  * @brief Processa conexão, desconexão e mensagens recebidas via MQTT.
  *
- * Ao conectar, o Node B assina `gotham/dpgc/batsignal`. As mensagens
+ * Ao conectar, o Node B assina `gotham/dpgc/vinicius/batsignal`. As mensagens
  * `BAT_SIGNAL_ON` e `BAT_SIGNAL_OFF` controlam o LED local.
  *
  * @param handler_args Argumento definido no registro do callback.
@@ -69,7 +71,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
         mqtt_connected = true;
         ESP_LOGI(TAG, "Conectado, assinando tópico");
         /* Assina os comandos enviados pelo Node A, com QoS 1. */
-        esp_mqtt_client_subscribe(client, "gotham/dpgc/batsignal", 1);
+        esp_mqtt_client_subscribe(client, MQTT_TOPIC, 1);
         break;
     case MQTT_EVENT_DISCONNECTED:
         mqtt_connected = false;
@@ -96,8 +98,8 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
 /**
  * @brief Inicializa o cliente MQTT, o assinante e o keep-alive.
  *
- * O Node B assina o tópico `gotham/dpgc/batsignal` e publica seu estado
- * operacional em `gotham/dpgc/status`.
+ * O Node B assina o tópico `gotham/dpgc/vinicius/batsignal` e publica seu estado
+ * operacional em `gotham/dpgc/vinicius/status`.
  */
 void mqtt_subscriber_start(void)
 {
@@ -105,12 +107,10 @@ void mqtt_subscriber_start(void)
     gpio_set_direction(LED_GPIO, GPIO_MODE_OUTPUT);
 
     esp_mqtt_client_config_t mqtt_cfg = {
-        .broker.address.uri = "mqtt://192.168.1.102:1883",
-        .credentials.username = "esp32user",
-        .credentials.authentication.password = "esp32pwd",
+        .broker.address.uri = MQTT_BROKER_URI,
     };
 
-    /* Cria o cliente MQTT usando o broker e as credenciais configuradas. */
+    /* Cria o cliente MQTT apontando para o Servidor Central do DPGC. */
     client = esp_mqtt_client_init(&mqtt_cfg);
     /* Registra o callback que processa conexão, dados recebidos e falhas. */
     esp_mqtt_client_register_event(client, ESP_EVENT_ANY_ID, mqtt_event_handler, NULL);

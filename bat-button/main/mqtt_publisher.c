@@ -16,8 +16,9 @@ static esp_mqtt_client_handle_t client;
 static QueueHandle_t button_queue;
 
 #define BUTTON_GPIO GPIO_NUM_4
-#define MQTT_TOPIC "gotham/dpgc/batsignal"
-#define STATUS_TOPIC "gotham/dpgc/status"
+#define MQTT_BROKER_URI "mqtt://192.168.1.110:1883"
+#define MQTT_TOPIC "gotham/dpgc/vinicius/batsignal"
+#define STATUS_TOPIC "gotham/dpgc/vinicius/status"
 #define KEEP_ALIVE_INTERVAL_MS 30000
 
 static bool mqtt_connected;
@@ -116,17 +117,15 @@ static void button_publish_task(void *pvParameters)
 /**
  * @brief Inicializa o cliente MQTT, o keep-alive e o botão físico.
  *
- * O botão publica os eventos no tópico `gotham/dpgc/batsignal`.
+ * O botão publica os eventos no tópico `gotham/dpgc/vinicius/batsignal`.
  */
 void mqtt_publisher_start(void)
 {
     esp_mqtt_client_config_t mqtt_cfg = {
-        .broker.address.uri = "mqtt://192.168.1.102:1883",
-        .credentials.username = "esp32user",
-        .credentials.authentication.password = "esp32pwd",
+        .broker.address.uri = MQTT_BROKER_URI,
     };
 
-    /* Cria o cliente MQTT usando o broker e as credenciais configuradas. */
+    /* Cria o cliente MQTT apontando para o Servidor Central do DPGC. */
     client = esp_mqtt_client_init(&mqtt_cfg);
     /* Registra o callback que acompanha conexão e desconexão do broker. */
     esp_mqtt_client_register_event(client, ESP_EVENT_ANY_ID, mqtt_event_handler, NULL);
