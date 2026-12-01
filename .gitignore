@@ -37,7 +37,7 @@ docker/homeassistant/config/deps/
 docker/homeassistant/config/tts/
 docker/homeassistant/config/backups/
 docker/homeassistant/config/home-assistant.log*
-docker/homeassistant/config/home-assistant_v2.db*
+docker/homeassistant/config/home-assistant_v2*.db*
 docker/homeassistant/config/secrets.yaml
 docker/mosquitto/data/*
 !docker/mosquitto/data/.gitkeep
